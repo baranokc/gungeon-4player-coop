@@ -79,3 +79,7 @@ The game's own files are referenced from your installation and are not part of t
 - [GungeonTogether-3Player](https://github.com/AhmetRec/GungeonTogether-3Player) by AhmetRec (MIT), consulted while working out how to add players
 
 This is an unofficial fan project. *Enter the Gungeon* belongs to Dodge Roll and Devolver Digital; you need your own copy of the game.
+
+## License
+
+The mod's code is under the [MIT License](LICENSE). It does not cover the game or its files.

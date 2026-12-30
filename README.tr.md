@@ -24,3 +24,7 @@ Windows'ta, Steam sürümünde, **sanal kontrolcülerle** denendi. Birden çok g
 Bütün liste: [docs/test-durumu.md](docs/test-durumu.md). Bir sorun çıkarsa `BepInEx/LogOutput.log` dosyasıyla birlikte issue aç.
 
 Bu resmî olmayan bir hayran projesidir. *Enter the Gungeon* Dodge Roll ve Devolver Digital'a aittir; oyunun sende olması gerekir.
+
+## Lisans
+
+Modun kodu [MIT lisansı](LICENSE) altındadır. Lisans oyunu ve oyunun dosyalarını kapsamaz.
