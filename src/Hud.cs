@@ -5,9 +5,9 @@ using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    /// <summary>3. ve 4. oyuncunun gostergeleri: 1. ve 2. oyuncunun panellerinin kopyasi, ayni kenarda.</summary>
+    /// <summary>HUD for players 3 and 4: copies of the panels of players 1 and 2, on the same side.</summary>
     internal static class Hud
     {
         private class Takim
@@ -25,17 +25,17 @@ namespace DortluYerel
             public bool Kapali;
             public float SilahAdSure;
             public float EsyaAdSure;
-            // Doldur uyarisi: acik mi, ozel yazi ve kalan suresi, yanip sonme saati.
+            // Reload warning: whether it is on, its custom text and remaining time, and the blink timer.
             public bool Uyariyor;
             public string OzelYazi = "";
             public float OzelSure;
             public float UyariSaat;
-            // Silah secme menusunun ek kutulari; 2. oyuncununkilerle karismasin.
+            // Extra boxes of the gun menu, kept separate from player 2's.
             public List<dfSprite> MenuSilah = new List<dfSprite>();
             public List<dfSprite> MenuEsya = new List<dfSprite>();
         }
 
-        // Butun ek panel 3 yerine 2 kat cizilir: ayni piksel sanati, ucte iki boy.
+        // The whole extra panel is drawn at 2x instead of 3x: same pixel art, two thirds the size.
         private const float KucukOlcek = 2f;
         private const float Oran = KucukOlcek / 3f;
 
@@ -57,9 +57,9 @@ namespace DortluYerel
             AccessTools.FieldRefAccess<GameUIAmmoController, int>("m_cachedNumberModules");
         private static readonly MethodInfo MenuAc = AccessTools.Method(typeof(GameUIRoot), "HandleMetalGearGunSelect");
 
-        /// <summary>Oyunun "1. mi, degil mi" diye soran cagrilarini yapan ek oyuncu.</summary>
+        /// <summary>The extra player making the game calls that only ask "is this player 1?".</summary>
         internal static PlayerController Cagiran;
-        /// <summary>Silah secme menusunu acan oyuncu (0-3), yoksa -1.</summary>
+        /// <summary>The player who opened the gun menu (0-3), or -1.</summary>
         internal static int MenudeKim = -1;
 
         private static void Hata(string nerede, Exception e)
@@ -75,9 +75,9 @@ namespace DortluYerel
             return _takim[p.PlayerIDX];
         }
 
-        // ---------- Kopyalama ----------
+        // ---------- Copying ----------
 
-        /// <summary>GameUIRoot.Start'tan hemen once: paneller henuz bos, kopya temiz cikar.</summary>
+        /// <summary>Right before GameUIRoot.Start: the panels are still empty, so the copy is clean.</summary>
         internal static void Kur(GameUIRoot kok)
         {
             _kok = kok;
@@ -85,7 +85,7 @@ namespace DortluYerel
             for (int id = 2; id < Oyuncular.EnFazla; id++)
             {
                 try { _takim[id] = Kopyala(kok, id); }
-                catch (Exception e) { Eklenti.Gunluk.LogError("HUD kopyalanamadi, O" + (id + 1) + ": " + e); }
+                catch (Exception e) { Eklenti.Gunluk.LogError("Could not copy the HUD, P" + (id + 1) + ": " + e); }
             }
         }
 
@@ -95,41 +95,41 @@ namespace DortluYerel
             var t = new Takim();
             t.Kalp = Esle(kok.heartControllers[k], id);
             t.Bos = Esle(kok.blankControllers[k], id);
-            // Co-op'ta silah kutusu 1. oyuncuda [1] (sol), 2. oyuncuda [0] (sag).
+            // In co-op the gun box is [1] (left) for player 1 and [0] (right) for player 2.
             t.Silah = Esle(kok.ammoControllers[1 - k], id);
             t.Esya = Esle(kok.itemControllers[k], id);
             t.Cubuk = Esle(kok.p_secondaryPlayerReloadBar, id);
 
             GameUIAmmoController s = t.Silah;
-            for (int i = 0; i < s.gunSprites.Length; i++) s.gunSprites[i] = Icine(s.gunSprites[i], s.transform, "silah resmi");
-            s.GunBoxSprite = Icine(s.GunBoxSprite, s.transform, "silah kutusu");
-            s.GunAmmoCountLabel = Icine(s.GunAmmoCountLabel, s.transform, "mermi yazisi");
-            s.GunClipCountLabel = Icine(s.GunClipCountLabel, s.transform, "sarjor yazisi");
-            s.InitialBottomCapSprite = Icine(s.InitialBottomCapSprite, s.transform, "mermi alti");
-            s.InitialTopCapSprite = Icine(s.InitialTopCapSprite, s.transform, "mermi ustu");
-            s.GunQuickSwitchIcon = Icine(s.GunQuickSwitchIcon, s.transform, "degistirme simgesi");
-            s.GunCooldownFillSprite = Icine(s.GunCooldownFillSprite, s.transform, "dolum");
-            s.GunCooldownForegroundSprite = Icine(s.GunCooldownForegroundSprite, s.transform, "dolum onu");
+            for (int i = 0; i < s.gunSprites.Length; i++) s.gunSprites[i] = Icine(s.gunSprites[i], s.transform, "gun picture");
+            s.GunBoxSprite = Icine(s.GunBoxSprite, s.transform, "gun box");
+            s.GunAmmoCountLabel = Icine(s.GunAmmoCountLabel, s.transform, "ammo text");
+            s.GunClipCountLabel = Icine(s.GunClipCountLabel, s.transform, "clip text");
+            s.InitialBottomCapSprite = Icine(s.InitialBottomCapSprite, s.transform, "ammo bottom");
+            s.InitialTopCapSprite = Icine(s.InitialTopCapSprite, s.transform, "ammo top");
+            s.GunQuickSwitchIcon = Icine(s.GunQuickSwitchIcon, s.transform, "switch icon");
+            s.GunCooldownFillSprite = Icine(s.GunCooldownFillSprite, s.transform, "cooldown");
+            s.GunCooldownForegroundSprite = Icine(s.GunCooldownForegroundSprite, s.transform, "cooldown front");
 
             GameUIItemController e = t.Esya;
-            e.itemSprite = Icine(e.itemSprite, e.transform, "esya resmi");
-            e.ItemBoxSprite = Icine(e.ItemBoxSprite, e.transform, "esya kutusu");
-            e.ItemBoxFillSprite = Icine(e.ItemBoxFillSprite, e.transform, "esya dolumu");
-            e.ItemBoxFGSprite = Icine(e.ItemBoxFGSprite, e.transform, "esya onu");
-            e.ItemCountLabel = Icine(e.ItemCountLabel, e.transform, "esya sayisi");
+            e.itemSprite = Icine(e.itemSprite, e.transform, "item picture");
+            e.ItemBoxSprite = Icine(e.ItemBoxSprite, e.transform, "item box");
+            e.ItemBoxFillSprite = Icine(e.ItemBoxFillSprite, e.transform, "item cooldown");
+            e.ItemBoxFGSprite = Icine(e.ItemBoxFGSprite, e.transform, "item front");
+            e.ItemCountLabel = Icine(e.ItemCountLabel, e.transform, "item count");
 
             GameUIReloadBarController c = t.Cubuk;
-            c.progressSlider = Icine(c.progressSlider, c.transform, "doldurma cubugu");
-            c.activeReloadSprite = Icine(c.activeReloadSprite, c.transform, "aktif doldurma");
-            c.celebrationSprite = Icine(c.celebrationSprite, c.transform, "kutlama");
+            c.progressSlider = Icine(c.progressSlider, c.transform, "reload bar");
+            c.activeReloadSprite = Icine(c.activeReloadSprite, c.transform, "active reload");
+            c.celebrationSprite = Icine(c.celebrationSprite, c.transform, "celebration");
             DurumCubuklariniAyir(c);
 
-            // Silah adi co-op'ta silah kutusuyla ayni sirada: [1] sol, [0] sag. Esya adi [0] sol, [1] sag.
+            // In co-op the gun name follows the gun box: [1] left, [0] right. The item name is [0] left, [1] right.
             t.SilahAdi = Yazi(kok.gunNameLabels[1 - k], id);
             t.EsyaAdi = Yazi(kok.itemNameLabels[k], id);
 
             Goster(t, false);
-            Eklenti.Gunluk.LogInfo("HUD kopyalandi: O" + (id + 1));
+            Eklenti.Gunluk.LogInfo("HUD copied: P" + (id + 1));
             return t;
         }
 
@@ -155,11 +155,11 @@ namespace DortluYerel
             return c;
         }
 
-        /// <summary>Panelin disinda duran parca kopyada hala asli gosterir; o zaman parcanin da kopyasi alinir.</summary>
+        /// <summary>A part outside the panel still points to the original in the copy; then that part is copied too.</summary>
         private static T Icine<T>(T parca, Transform sahip, string ad) where T : Component
         {
             if (!parca || parca.transform.IsChildOf(sahip)) return parca;
-            Eklenti.Gunluk.LogWarning("HUD: " + ad + " panelin disinda, ayrica kopyalandi.");
+            Eklenti.Gunluk.LogWarning("HUD: " + ad + " is outside the panel, copied separately.");
             GameObject go = UnityEngine.Object.Instantiate(parca.gameObject, parca.transform.parent, false);
             var c = go.GetComponent<dfControl>();
             var a = parca.GetComponent<dfControl>();
@@ -188,24 +188,24 @@ namespace DortluYerel
             return kopya.transform.GetChild(asil.transform.GetSiblingIndex()).GetComponent<dfProgressBar>();
         }
 
-        // ---------- Yerlesim ve gorunurluk ----------
+        // ---------- Layout and visibility ----------
 
         /// <summary>
-        /// Her kare: asil panel nereye giderse kopya onun ustunde/altinda durur (ekran disina kayarken de).
+        /// Every frame: the copy sits above or below the original wherever it goes, also when it slides off screen.
         /// </summary>
         private static void Yerlestir(Takim t, int id)
         {
             int k = id - 2;
             dfPanel asilKalp = _kok.heartControllers[k].Panel, asilBos = _kok.blankControllers[k].Panel;
             float ustu = Mathf.Max(asilBos.RelativePosition.y + asilBos.Height, AltSinir(_kok.heartControllers[k], asilKalp));
-            // Solda bos mermilerin altinda anahtar/para satiri var.
+            // On the left, the key and money row sits under the blanks.
             if (k == 0) ustu += asilBos.Height;
             float y = ustu + 18f;
             t.Kalp.Panel.RelativePosition = new Vector3(asilKalp.RelativePosition.x, y, asilKalp.RelativePosition.z);
             float kalpBoy = Mathf.Max(16f * KucukOlcek, AltSinir(t.Kalp, t.Kalp.Panel) - y);
             t.Bos.Panel.RelativePosition = new Vector3(asilBos.RelativePosition.x, y + kalpBoy + 4f, asilBos.RelativePosition.z);
 
-            // Asil silahin sarjor cubugu kenardan yukari uzar; kopya cubuk sayisi kadar iceride durur.
+            // The original clip bar extends upwards at the edge; the copy moves in by the number of bars.
             GameUIAmmoController asil = _kok.ammoControllers[1 - k];
             float birim = _kok.PixelsToUnits();
             int modul = Mathf.Max(1, ModulSayisi(asil));
@@ -218,9 +218,9 @@ namespace DortluYerel
 
             if (t.Yerlesti) return;
             t.Yerlesti = true;
-            Eklenti.Gunluk.LogInfo("HUD yeri O" + (id + 1) + ": kalp " + t.Kalp.Panel.RelativePosition + ", asil kalp "
-                + asilKalp.RelativePosition + ", silah kutusu " + t.Silah.GunBoxSprite.GetScreenRect() + ", asil "
-                + asil.GunBoxSprite.GetScreenRect() + ", ekran " + _kok.Manager.GetScreenSize());
+            Eklenti.Gunluk.LogInfo("HUD position P" + (id + 1) + ": hearts " + t.Kalp.Panel.RelativePosition + ", original hearts "
+                + asilKalp.RelativePosition + ", gun box " + t.Silah.GunBoxSprite.GetScreenRect() + ", original "
+                + asil.GunBoxSprite.GetScreenRect() + ", screen " + _kok.Manager.GetScreenSize());
         }
 
         private static bool _cubukYazildi;
@@ -228,8 +228,8 @@ namespace DortluYerel
         private static Vector3 _cubukYeri;
 
         /// <summary>
-        /// Pilot ve Bullet gecmislerinde boss cubugu sag kenarda dikey durur ve P4'un gostergelerini orter.
-        /// P4 gorunurken cubuk onun kalplerinin ve silah kutusunun soluna alinir; P4 yoksa oyunun yerinde kalir.
+        /// In the Pilot and Bullet pasts the boss bar is vertical at the right edge and covers P4's HUD.
+        /// While P4 is visible the bar moves to the left of their hearts and gun box; without P4 it stays where the game puts it.
         /// </summary>
         private static void DikeyCubuk()
         {
@@ -253,7 +253,7 @@ namespace DortluYerel
             if (!_cubukYazildi)
             {
                 _cubukYazildi = true;
-                Eklenti.Gunluk.LogInfo("Dikey boss cubugu: " + c + " -> sag kenar " + sol + ", kap " + kap.name + ", silah " + t.Silah.GunBoxSprite.GetScreenRect());
+                Eklenti.Gunluk.LogInfo("Vertical boss bar: " + c + " -> right edge " + sol + ", container " + kap.name + ", gun " + t.Silah.GunBoxSprite.GetScreenRect());
             }
             if (Mathf.Abs(sol - c.xMax) < 1f) return;
             Vector3[] k = b.tankSprite.GetCorners();
@@ -261,7 +261,7 @@ namespace DortluYerel
             _cubuk.position += Vector3.right * ((sol - c.xMax) * (k[1].x - k[0].x) / c.width);
         }
 
-        /// <summary>Kalpler ikinci satira tasarsa panelden uzun olur; gorunen en alttaki kalbin altini verir.</summary>
+        /// <summary>Hearts that wrap to a second row are taller than the panel; returns the bottom of the lowest visible heart.</summary>
         private static float AltSinir(GameUIHeartController h, dfPanel panel)
         {
             float alt = 0f;
@@ -270,7 +270,7 @@ namespace DortluYerel
             return panel.RelativePosition.y + alt;
         }
 
-        /// <summary>Oyunun 3 kat icin sabit yazdigi kutu ve mermi yazisi yerlerini 2 kata cevirir.</summary>
+        /// <summary>Converts the box and ammo text positions, which the game hard-codes for 3x, to 2x.</summary>
         private static void KutuYeri(Takim t, GameUIAmmoController asil, bool sol)
         {
             dfSprite kutu = t.Silah.GunBoxSprite, ak = asil.GunBoxSprite;
@@ -278,7 +278,7 @@ namespace DortluYerel
             var asilPanel = asil.GetComponent<dfPanel>();
             int modul = Mathf.Max(1, ModulSayisi(t.Silah));
             float kenar = (9f + 2f * t.Silah.AdditionalGunBoxSprites.Count + 10f * (modul - 1)) * KucukOlcek;
-            // Arkadaki kartlar hazir sablondan 3 kat boyda gelir.
+            // The cards behind come from a prefab at 3x.
             foreach (dfControl kart in t.Silah.AdditionalGunBoxSprites)
             {
                 if (!kart) continue;
@@ -299,7 +299,7 @@ namespace DortluYerel
 
         private static void EsyaYeri(Takim t, int k)
         {
-            // Kutunun capasi asil panele gore degisir; koseden olculur.
+            // The box's anchor depends on the original panel, so measure from the corner.
             dfSprite kutu = t.Silah.GunBoxSprite;
             Vector3[] kose = kutu.GetCorners();
             float sol = kose[0].x, sag = kose[1].x, ust = kose[0].y, bosluk = 4f * KucukOlcek * _kok.PixelsToUnits();
@@ -308,14 +308,14 @@ namespace DortluYerel
             t.Esya.transform.position += new Vector3(x, ust - kose[0].y, 0f);
         }
 
-        /// <summary>Ad yazilari oyundaki kuralla: esya kutusu varsa onun, yoksa silah kutusunun ic yaninda.</summary>
+        /// <summary>Name labels follow the game's rule: next to the item box if there is one, otherwise the gun box.</summary>
         private static void AdYeri(Takim t, bool sol)
         {
             float b = _kok.PixelsToUnits();
             dfSprite kutu = t.Esya.ItemBoxSprite.IsVisible ? t.Esya.ItemBoxSprite : t.Silah.GunBoxSprite;
             Vector3[] kose = kutu.GetCorners();
             float x = sol ? kose[1].x + 4f * b : kose[0].x - 4f * b;
-            // Yazinin capasi neresi olursa olsun kosesinden olcup kaydirir.
+            // Measure from the corner and shift, whatever the label's anchor is.
             Tasi(t.EsyaAdi, x, kose[0].y, sol);
             Tasi(t.SilahAdi, x, kose[0].y - t.EsyaAdi.Height * b, sol);
         }
@@ -356,13 +356,13 @@ namespace DortluYerel
             if (MenudeKim < 0) MenudeKim = 0;
         }
 
-        /// <summary>Her kare: oyuncu yoksa, olduyse, durakta ya da ara sahnedeyse paneller gizli.</summary>
+        /// <summary>Every frame: panels are hidden if the player is missing or dead, or during a pause or cutscene.</summary>
         internal static void Guncelle()
         {
             if (!_kok || _kok != GameUIRoot.Instance) return;
             MenuTakibi();
             try { DikeyCubuk(); }
-            catch (Exception e) { Hata("dikey boss cubugu", e); }
+            catch (Exception e) { Hata("vertical boss bar", e); }
             for (int id = 2; id < _takim.Length; id++)
             {
                 Takim t = _takim[id];
@@ -374,7 +374,7 @@ namespace DortluYerel
                         && !GameManager.Instance.IsPaused && _kok.IsCoreUIVisible() && !AltGizli(_kok).Value
                         && GameManager.Instance.CurrentLevelOverrideState != GameManager.LevelOverrideState.FOYER
                         && !(Minimap.HasInstance && Minimap.Instance.IsFullscreen)
-                        // Baskasinin silah menusu yukari dogru acilir; ustundeki kopya yol versin.
+                        // Another player's gun menu opens upwards; the copy above makes room.
                         && (MenudeKim < 0 || MenudeKim == id);
                     if (acik != t.Gorunur) Goster(t, acik);
                     if (acik)
@@ -392,7 +392,7 @@ namespace DortluYerel
                         t.Cubuk.UpdateStatusBars(null);
                     }
                 }
-                catch (Exception e) { Hata("gorunurluk O" + (id + 1), e); }
+                catch (Exception e) { Hata("visibility P" + (id + 1), e); }
             }
         }
 
@@ -403,7 +403,7 @@ namespace DortluYerel
             if (sure > 0f) l.Opacity = Mathf.Min(1f, sure);
         }
 
-        // ---------- Doldur uyarisi ----------
+        // ---------- Reload warning ----------
 
         private static void UyariAc(Takim t, float sure, string anahtar)
         {
@@ -426,28 +426,28 @@ namespace DortluYerel
         private static readonly MethodInfo CeviriAl = AccessTools.Method(typeof(dfControl), "getLocalizedValue");
         private static string Ceviri(dfLabel l, string anahtar) { return (string)CeviriAl.Invoke(l, new object[] { anahtar }); }
 
-        /// <summary>Oz sinama icin: uyari ve ad yazilari su an acik mi, kutu ekranda nerede.</summary>
+        /// <summary>For the self-test: are the warning and name labels on, and where is the box on screen?</summary>
         internal static bool UyariAcik(int id) { return _takim[id] != null && _takim[id].Uyariyor; }
         internal static bool AdAcik(int id, bool silah) { return _takim[id] != null && (silah ? _takim[id].SilahAdi : _takim[id].EsyaAdi).IsVisible; }
-        /// <summary>Sinama icin: bu oyuncudan ekranda kalan ne varsa adlari, yoksa bos.</summary>
+        /// <summary>For the self-test: names of anything left on screen from this player, or empty.</summary>
         internal static string Izler(int id)
         {
             string s = "";
             Takim t = _takim[id];
             if (t != null)
             {
-                if (t.Gorunur) s += "gosterge ";
-                if (t.Uyariyor) s += "uyari ";
-                if (t.SilahAdi.IsVisible || t.EsyaAdi.IsVisible) s += "silah/esya adi ";
+                if (t.Gorunur) s += "HUD ";
+                if (t.Uyariyor) s += "warning ";
+                if (t.SilahAdi.IsVisible || t.EsyaAdi.IsVisible) s += "gun/item name ";
                 foreach (Component c in new Component[] { t.Kalp, t.Bos, t.Silah, t.Esya, t.Cubuk.progressSlider })
                 {
                     var d = c.GetComponent<dfControl>();
                     if (d && d.IsVisible && d.gameObject.activeInHierarchy && d.Opacity > 0f) s += c.name + " ";
                 }
-                foreach (Renderer r in t.Silah.GetComponentsInChildren<Renderer>()) if (r.enabled && r.isVisible) s += "resim:" + r.name + " ";
+                foreach (Renderer r in t.Silah.GetComponentsInChildren<Renderer>()) if (r.enabled && r.isVisible) s += "picture:" + r.name + " ";
             }
-            if (_ad[id] && _ad[id].IsVisible) s += "ayak adi ";
-            if (_ad[id + Oyuncular.EnFazla] && _ad[id + Oyuncular.EnFazla].IsVisible) s += "panel adi ";
+            if (_ad[id] && _ad[id].IsVisible) s += "foot name ";
+            if (_ad[id + Oyuncular.EnFazla] && _ad[id + Oyuncular.EnFazla].IsVisible) s += "panel name ";
             return s;
         }
         internal static bool Acik(int id) { return _takim[id] != null && _takim[id].Gorunur; }
@@ -484,12 +484,12 @@ namespace DortluYerel
             t.Uyari.IsVisible = Mathf.Repeat(t.UyariSaat, 1.2f) < 0.6f && (!bitti || p.IsInCombat);
         }
 
-        /// <summary>Oyunun uyari yazilarini yerlestirdigi anda: karakterin basinin ustu.</summary>
+        /// <summary>The moment the game places its warning labels: above the character's head.</summary>
         internal static void UyariYeri()
         {
             if (!_kok || _kok != GameUIRoot.Instance) return;
             try { Adlar(); }
-            catch (Exception e) { Hata("adlar", e); }
+            catch (Exception e) { Hata("names", e); }
             if (Oyuncular.CoopAcik && AsilUyarilar(_kok) != null && AsilUyarilar(_kok).Count > 1 && AsilUyariyor(_kok)[1])
                 UyariAyir(AsilUyarilar(_kok)[1], 1);
             for (int id = 2; id < _takim.Length; id++)
@@ -512,10 +512,10 @@ namespace DortluYerel
         private static readonly AccessTools.FieldRef<GameUIRoot, List<bool>> AsilUyariyor =
             AccessTools.FieldRefAccess<GameUIRoot, List<bool>>("m_displayingReloadNeeded");
 
-        /// <summary>Yan yana duranlarin uyarilari binismesin: ek oyuncununki otekilerin ustune cikar.</summary>
+        /// <summary>Keep warnings of neighbouring players apart: an extra player's goes above the others.</summary>
         private static void UyariAyir(dfLabel l, int id)
         {
-            // Yanip sonmeye degil uyarinin surmesine bakilir, yoksa komsu her yandiginda yazi ziplar.
+            // Check that the warning is active, not its blink, or the label jumps every time a neighbour's lights up.
             var digerleri = new List<dfLabel>();
             for (int i = 0; i < id; i++)
             {
@@ -548,9 +548,9 @@ namespace DortluYerel
             }
         }
 
-        // ---------- Ad yazilari ----------
+        // ---------- Name labels ----------
 
-        /// <summary>Oyun yalniz "1. mi" diye sorar; cagiran ek oyuncuysa kendi yazisi kullanilir.</summary>
+        /// <summary>The game only asks "is this player 1?"; if an extra player is calling, their own label is used.</summary>
         internal static bool AdIste(string ad)
         {
             Takim t = Al(Cagiran);
@@ -569,8 +569,8 @@ namespace DortluYerel
             AccessTools.FieldRefAccess<GameUIAmmoController, List<dfTiledSprite>>("fgSpritesForModules");
 
         /// <summary>
-        /// Harcanan mermilerin beyaz parlamasi 3 kat boyda ve asagi dogru dizilir; asil panelde ekranin disina,
-        /// ustteki kopyada alttaki panele tasar. Kucultulup harcanan mermilerin yerine, cubugun icine alinir.
+        /// The white flash of spent bullets is laid out downwards at 3x; in the original panel it runs off screen,
+        /// in the copy above it spills into the panel below. It is shrunk and placed inside the bar, over the spent bullets.
         /// </summary>
         private static void Parlamalar(Takim t)
         {
@@ -582,8 +582,8 @@ namespace DortluYerel
                 for (int i = 0; i < cubuk.Controls.Count; i++)
                 {
                     var s = cubuk.Controls[i] as dfSprite;
-                    if (!s || s.name == "parlama" || !s.GetComponent<dfSpriteAnimation>()) continue;
-                    s.name = "parlama";
+                    if (!s || s.name == "flash" || !s.GetComponent<dfSpriteAnimation>()) continue;
+                    s.name = "flash";
                     s.Size = s.Size * Oran;
                     s.RelativePosition = new Vector3((cubuk.Width - s.Width) / 2f, -(sira + 0.5f) * mermi - s.Height / 2f, s.RelativePosition.z);
                     sira++;
@@ -596,7 +596,7 @@ namespace DortluYerel
             Gun g = env.CurrentGun;
             EncounterTrackable e = g != null ? g.GetComponent<EncounterTrackable>() : null;
             t.SilahAdi.Text = g == null ? "" : e != null ? e.GetModifiedDisplayName() : g.gunName;
-            // Kart cevirme animasyonu iki koseye gore yazilmis; ek panelde silah dogrudan degisir.
+            // The card flip animation is written for two corners; in an extra panel the gun changes directly.
             t.Silah.SuppressNextGunFlip = true;
             Kucuk(() => t.Silah.UpdateUIGun(env, 0));
             Parlamalar(t);
@@ -628,14 +628,14 @@ namespace DortluYerel
             _tekEsya.Clear();
             if (esya) _tekEsya.Add(esya);
             Kucuk(() => t.Esya.UpdateItem(esya, _tekEsya));
-            // Dolum cubugunun yeri oyunda 3 kat icin sabit.
+            // The game hard-codes the cooldown bar's position for 3x.
             t.Esya.ItemBoxFGSprite.RelativePosition = t.Esya.ItemBoxSprite.RelativePosition;
             t.Esya.ItemBoxFillSprite.RelativePosition = t.Esya.ItemBoxSprite.RelativePosition + new Vector3(123f, 3f, 0f) * Oran;
         }
 
-        // ---------- Silah secme menusu ----------
+        // ---------- Gun menu ----------
 
-        /// <summary>Menunun her adiminda oyunun "2. oyuncu" kosesi yerine ek oyuncunun paneli konur.</summary>
+        /// <summary>At every step of the menu, use the extra player's panel instead of the game's "player 2" corner.</summary>
         private class Kosede : IEnumerator
         {
             private readonly IEnumerator _is;
@@ -689,7 +689,7 @@ namespace DortluYerel
             _kok.StartCoroutine(Sar((IEnumerator)MenuAc.Invoke(_kok, new object[] { p, yan }), p));
         }
 
-        // ---------- Oyunun cagrilari ----------
+        // ---------- Calls from the game ----------
 
         private static void Kucuk(Action is_)
         {
@@ -700,7 +700,7 @@ namespace DortluYerel
             finally { px.CurrentTileScale = eski; }
         }
 
-        /// <summary>GameUIRoot'un ek oyuncu icin yapacagi isi kopya panellerde yapar.</summary>
+        /// <summary>Does GameUIRoot's work for an extra player on the copied panels.</summary>
         internal static void Yonlendir(string ad, object[] a, PlayerController p)
         {
             Takim t = Al(p);
@@ -762,22 +762,22 @@ namespace DortluYerel
                     t.SilahAdi.TextScale = KucukOlcek;
                     t.EsyaAdi.TextScale = KucukOlcek;
                 }
-                catch (Exception e) { Hata("olcek", e); }
+                catch (Exception e) { Hata("scaling", e); }
             }
         }
 
-        // ---------- Oyuncu adlari (oyunun kendi yazi tipiyle) ----------
+        // ---------- Player names (in the game's own font) ----------
 
-        // 0-3: karakterin ayaginin altinda, 4-7: bos mermi sirasinin ucunda.
+        // 0-3: under the character's feet, 4-7: at the end of the blank row.
         private static readonly dfLabel[] _ad = new dfLabel[2 * Oyuncular.EnFazla];
 
         private static dfLabel AdEtiketi(int i)
         {
             if (_ad[i]) return _ad[i];
             int id = i % Oyuncular.EnFazla;
-            // Silah adinin yazi tipi: uyari yazisininki cok daha iri cizilmis.
+            // The gun name's font: the warning label's is drawn much larger.
             dfLabel l = _kok.Manager.AddPrefab(_kok.gunNameLabels[0].gameObject).GetComponent<dfLabel>();
-            l.name = "Ad O" + (id + 1) + (i == id ? "" : " panel");
+            l.name = "Name P" + (id + 1) + (i == id ? "" : " panel");
             var izle = l.GetComponent<dfFollowObject>();
             if (izle) izle.enabled = false;
             l.IsLocalized = false;
@@ -794,7 +794,7 @@ namespace DortluYerel
             return l;
         }
 
-        /// <summary>Kamera karesi bitince cagrilir ki yazi karakterin gerisinde titremesin.</summary>
+        /// <summary>Called after the camera's frame so the label doesn't lag behind the character.</summary>
         private static void Adlar()
         {
             GameManager gm = GameManager.Instance;
@@ -839,7 +839,7 @@ namespace DortluYerel
             }
         }
 
-        /// <summary>Karakterler ust uste gelince ad, kendinden onceki adlarin altina kayar.</summary>
+        /// <summary>When characters overlap, a name moves below the names before it.</summary>
         private static void AyriDur(dfLabel l, int id)
         {
             for (int tur = 0; tur < id; tur++)
@@ -863,13 +863,13 @@ namespace DortluYerel
             l.transform.position += new Vector3(yer.x - (k[0].x + k[1].x) / 2f, yer.y - (ustten ? k[0].y : (k[0].y + k[2].y) / 2f), 0f);
         }
 
-        /// <summary>Kucuk harita co-op'ta 2. oyuncunun altina iner; 4. oyuncunun paneli varsa onun da altina.</summary>
+        /// <summary>In co-op the minimap sits below player 2; if player 4 has a panel, it goes below that too.</summary>
         internal static float HaritaKayma()
         {
             const float oyun = 0.0875f;
             Takim t = _takim[3];
             if (!_kok || _kok != GameUIRoot.Instance || t == null) return oyun;
-            // Silah menusu acikken panel kisa sure gizlenir; harita o sirada ziplamasin.
+            // The panel hides briefly while the gun menu is open; keep the minimap from jumping.
             if (!t.Gorunur && !(MenudeKim >= 0 && Oyuncular.Yasiyor(Oyuncular.Bul(3)))) return oyun;
             float fark = t.Bos.Panel.GetScreenRect().yMax - _kok.blankControllers[1].Panel.GetScreenRect().yMax;
             return oyun + Mathf.Clamp(fark / Screen.height + 0.025f, 0f, 0.35f);

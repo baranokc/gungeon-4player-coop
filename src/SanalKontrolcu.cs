@@ -4,14 +4,14 @@ using Dungeonator;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    /// <summary>Deneme icin: InControl'un gercek bir kontrolcu gibi okudugu, klavye/fare ya da otomatik surulen cihaz.</summary>
+    /// <summary>For testing: a device InControl reads like a real controller, driven by keyboard and mouse or automatically.</summary>
     internal class SanalCihaz : InputDevice
     {
         internal readonly int Oyuncu;
 
-        internal SanalCihaz(int oyuncu) : base("Sanal kontrolcu O" + (oyuncu + 1))
+        internal SanalCihaz(int oyuncu) : base("Virtual controller P" + (oyuncu + 1))
         {
             Oyuncu = oyuncu;
             foreach (InputControlType t in Tuslar) AddControl(t, t.ToString());
@@ -38,7 +38,7 @@ namespace DortluYerel
             catch (Exception e) { Sanal.Hata(e); }
         }
 
-        /// <summary>Oyuncunun kendi tus ayarinda bu isi yapan dugme; ayarda yoksa oyunun varsayilani.</summary>
+        /// <summary>The button for this action in the player's own bindings, or the game's default.</summary>
         internal InputControlType Tus(GungeonActions.GungeonActionType is_, InputControlType yoksa) { return Tus(Oyuncu, is_, yoksa); }
 
         internal static InputControlType Tus(int id, GungeonActions.GungeonActionType is_, InputControlType yoksa)
@@ -55,7 +55,7 @@ namespace DortluYerel
             return yoksa;
         }
 
-        /// <summary>Cubuk yonleri disindaki butun dugmeler: listede olan basili, olmayan birakilmis.</summary>
+        /// <summary>All buttons except the sticks: listed ones are pressed, the rest released.</summary>
         internal void Dugmeler(HashSet<InputControlType> basili)
         {
             for (int i = 8; i < Tuslar.Length; i++) Bas(Tuslar[i], basili.Contains(Tuslar[i]));
@@ -79,7 +79,7 @@ namespace DortluYerel
     {
         internal static bool Acik;
         internal static bool Otomatik;
-        /// <summary>Klavye/fareyle surulen sanal oyuncu; -1 ise klavye kendi sahibinde.</summary>
+        /// <summary>The virtual player driven by keyboard and mouse; at -1 the keyboard stays with its owner.</summary>
         internal static int Yonetilen = -1;
 
         private static readonly SanalCihaz[] _cihaz = new SanalCihaz[Oyuncular.EnFazla];
@@ -99,7 +99,7 @@ namespace DortluYerel
             if (Input.GetKeyDown(KeyCode.F11))
             {
                 Otomatik = !Otomatik;
-                Eklenti.Gunluk.LogInfo("Otomatik hareket: " + (Otomatik ? "acik" : "kapali"));
+                Eklenti.Gunluk.LogInfo("Auto move: " + (Otomatik ? "on" : "off"));
             }
             for (int id = 0; id < Oyuncular.EnFazla; id++)
                 if (Input.GetKeyDown(KeyCode.F1 + id)) Yonet(id);
@@ -109,7 +109,7 @@ namespace DortluYerel
             {
                 bool gerek = id != Cihazlar.KlavyeKimde && (Oyuncular.Bul(id) != null || Secim.Bekliyor(id))
                     && (Cihazlar.Sahip(id) == null || Cihazlar.Sahip(id) is SanalCihaz);
-                // Oyun girdi sistemini sifirlarsa cihaz listeden duser; yenisi takilir.
+                // If the game resets the input system the device drops off the list; attach a new one.
                 if (_cihaz[id] != null && (!gerek || !InputManager.Devices.Contains(_cihaz[id]))) Cikar(id);
                 if (!gerek || _cihaz[id] != null) continue;
                 _cihaz[id] = new SanalCihaz(id);
@@ -122,7 +122,7 @@ namespace DortluYerel
         {
             Acik = true;
             Yonetilen = -1;
-            Eklenti.Gunluk.LogInfo("Deneme modu acildi (sanal kontrolculer).");
+            Eklenti.Gunluk.LogInfo("Test mode on (virtual controllers).");
         }
 
         internal static void Kapat()
@@ -133,7 +133,7 @@ namespace DortluYerel
             Yonetilen = -1;
             for (int id = 0; id < _cihaz.Length; id++) if (_cihaz[id] != null) Cikar(id);
             Cihazlar.EylemleriYenile();
-            Eklenti.Gunluk.LogInfo("Deneme modu kapandi.");
+            Eklenti.Gunluk.LogInfo("Test mode off.");
         }
 
         private static void Cikar(int id)
@@ -151,7 +151,7 @@ namespace DortluYerel
             if (yeni == Yonetilen) return;
             Yonetilen = yeni;
             Cihazlar.EylemleriYenile();
-            Eklenti.Gunluk.LogInfo("Klavye/fare simdi oyuncu " + (id + 1) + " icin.");
+            Eklenti.Gunluk.LogInfo("Keyboard and mouse now control player " + (id + 1) + ".");
         }
 
         internal static void Doldur(SanalCihaz d)
@@ -190,13 +190,13 @@ namespace DortluYerel
             bas(Input.GetKey(KeyCode.F), InputControlType.DPadDown);
             bas(Input.GetKey(KeyCode.G), InputControlType.DPadUp);
             bas(Input.GetKey(KeyCode.Escape), InputControlType.Start);
-            // Kontrolcude bos mermi iki cubuga birden basmaktir.
+            // On a controller, a blank means pressing both sticks at once.
             bas(Input.GetKey(KeyCode.Q), InputControlType.LeftStickButton);
             bas(Input.GetKey(KeyCode.Q), InputControlType.RightStickButton);
             d.Dugmeler(b);
         }
 
-        /// <summary>Klavyedeki oyuncunun yanindan ayrilmaz, dolanir; dusman varsa nisan alip ates eder, arada yuvarlanir.</summary>
+        /// <summary>Stays near the keyboard player and wanders; aims and shoots at enemies and rolls now and then.</summary>
         private static void OtomatikDoldur(SanalCihaz d)
         {
             PlayerController ben = Oyuncular.Bul(d.Oyuncu);
@@ -214,7 +214,7 @@ namespace DortluYerel
 
             AIActor hedef = EnYakin(ben);
             d.Cubuk(false, hedef != null ? (hedef.CenterPosition - ben.CenterPosition).normalized : tur);
-            // Tek tek ates eden silahlar icin tetik birakilip yeniden cekilir.
+            // For semi-automatic guns the trigger is released and pulled again.
             var b = new HashSet<InputControlType>();
             if (hedef != null && Mathf.Repeat(t, 0.35f) < 0.25f) b.Add(d.Tus(GungeonActions.GungeonActionType.Shoot, InputControlType.RightBumper));
             if (Mathf.Repeat(t, 4f) < 0.1f) b.Add(d.Tus(GungeonActions.GungeonActionType.DodgeRoll, InputControlType.LeftBumper));

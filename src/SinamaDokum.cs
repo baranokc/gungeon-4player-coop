@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    /// <summary>Yalniz sinama: "son incele" gemilerin cizimini, paletini, jenerik figurunu ve bitis resimlerini dosyaya yazar.</summary>
+    /// <summary>Self-test only: "endings inspect" writes the ships' art, palettes, credits figure and ending pictures to files.</summary>
     internal static partial class Sinama
     {
         private static Texture2D Oku_(Texture t)
@@ -35,8 +35,8 @@ namespace DortluYerel
                 if (k == null || k.frames == null || k.frames.Length == 0) continue;
                 tk2dSpriteDefinition d = k.frames[0].spriteCollection.spriteDefinitions[k.frames[0].spriteId];
                 Material m = d.material;
-                if (parca.Count == 0) Bilgi(ad + ": doku " + m.mainTexture.width + "x" + m.mainTexture.height + ", shader " + m.shader.name + ", palet " + (m.HasProperty("_PaletteTex") ? "var" : "yok"));
-                Bilgi("  " + ad + " klip " + k.name + " " + k.frames.Length + " kare " + d.name);
+                if (parca.Count == 0) Bilgi(ad + ": texture " + m.mainTexture.width + "x" + m.mainTexture.height + ", shader " + m.shader.name + ", palette " + (m.HasProperty("_PaletteTex") ? "yes" : "none"));
+                Bilgi("  " + ad + " clip " + k.name + " " + k.frames.Length + " frames " + d.name);
                 if (suz.Length > 0 && !k.name.Contains(suz)) continue;
                 if (!tex.ContainsKey(m.mainTexture)) tex[m.mainTexture] = Oku_(m.mainTexture);
                 Texture2D t = tex[m.mainTexture];
@@ -62,28 +62,28 @@ namespace DortluYerel
             foreach (string ad in new[] { "PlayerRogueShip", "PlayerCoopShip" })
             {
                 var o = BraveResources.Load(ad) as GameObject;
-                if (!o) { Bilgi(ad + " yuklenemedi"); continue; }
+                if (!o) { Bilgi(ad + " could not be loaded"); continue; }
                 var g = o.GetComponent<PlayerSpaceshipController>();
-                Bilgi(ad + ": palet " + (g.PaletteTex ? g.PaletteTex.name + " " + g.PaletteTex.width + "x" + g.PaletteTex.height : "yok") + ", kimlik " + g.characterIdentity);
-                if (g.PaletteTex) Yazdir(Oku_(g.PaletteTex), ad + "-palet");
-                foreach (int i in g.startingActiveItemIds) Bilgi("  etkin esya " + i + " " + PickupObjectDatabase.GetById(i));
-                foreach (int i in g.startingPassiveItemIds) Bilgi("  edilgen esya " + i + " " + PickupObjectDatabase.GetById(i));
+                Bilgi(ad + ": palette " + (g.PaletteTex ? g.PaletteTex.name + " " + g.PaletteTex.width + "x" + g.PaletteTex.height : "none") + ", identity " + g.characterIdentity);
+                if (g.PaletteTex) Yazdir(Oku_(g.PaletteTex), ad + "-palette");
+                foreach (int i in g.startingActiveItemIds) Bilgi("  active item " + i + " " + PickupObjectDatabase.GetById(i));
+                foreach (int i in g.startingPassiveItemIds) Bilgi("  passive item " + i + " " + PickupObjectDatabase.GetById(i));
                 foreach (tk2dSpriteAnimator a in g.GetComponentsInChildren<tk2dSpriteAnimator>(true))
                     if (a.Library && a.Library.GetClipByName("idle_n") != null)
                     {
-                        Bilgi("  canlandirici " + a.name + " malzeme " + a.GetComponent<Renderer>().sharedMaterial.shader.name);
-                        Kareler(ad + "-gemi", a.Library, "");
+                        Bilgi("  animator " + a.name + " material " + a.GetComponent<Renderer>().sharedMaterial.shader.name);
+                        Kareler(ad + "-ship", a.Library, "");
                         Texture pt = a.GetComponent<Renderer>().sharedMaterial.GetTexture("_PaletteTex");
-                        if (pt) { Bilgi("  malzeme paleti " + pt.name + " " + pt.width + "x" + pt.height); Yazdir(Oku_(pt), ad + "-malzemepalet"); }
+                        if (pt) { Bilgi("  material palette " + pt.name + " " + pt.width + "x" + pt.height); Yazdir(Oku_(pt), ad + "-materialpalette"); }
                     }
-                foreach (tk2dSprite p in g.GetComponentsInChildren<tk2dSprite>(true)) Bilgi("  parca " + p.name + " " + p.CurrentSprite.name + " renk " + p.color);
-                if (g.TimefallCorpseLibrary) Kareler(ad + "-jenerik", g.TimefallCorpseLibrary, "");
+                foreach (tk2dSprite p in g.GetComponentsInChildren<tk2dSprite>(true)) Bilgi("  part " + p.name + " " + p.CurrentSprite.name + " colour " + p.color);
+                if (g.TimefallCorpseLibrary) Kareler(ad + "-credits", g.TimefallCorpseLibrary, "");
             }
             foreach (string r in new[] { "Robot", "Marine", "Pilot", "Bullet", "Gun_Get" })
             {
                 var t = BraveResources.Load("Win_Pic_" + r + "_001", ".png") as Texture;
-                Bilgi("resim " + r + ": " + (t ? t.width + "x" + t.height : "YOK"));
-                if (t) Yazdir(Oku_(t), "resim-" + r);
+                Bilgi("picture " + r + ": " + (t ? t.width + "x" + t.height : "MISSING"));
+                if (t) Yazdir(Oku_(t), "picture-" + r);
             }
         }
     }

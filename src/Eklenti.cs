@@ -6,9 +6,9 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    [BepInPlugin("yerel.gungeon.dortlu", "Dortlu Yerel Co-op", "0.5.2")]
+    [BepInPlugin("gungeon.fourplayer.coop", "Gungeon 4-Player Co-op", "0.5.3")]
     public class Eklenti : BaseUnityPlugin
     {
         internal static ManualLogSource Gunluk;
@@ -21,28 +21,28 @@ namespace DortluYerel
         {
             Gunluk = Logger;
             try { Sinama.Hazirla(); }
-            catch (Exception e) { Gunluk.LogError("Oz sinama kurulamadi, normal acilis: " + e); }
-            KlavyeOyuncusu = Config.Bind("Girdi", "Klavye", -1,
-                new ConfigDescription("Klavye ve fareyi kullanan oyuncu. -1: otomatik, 1. oyuncu neyle basladiysa onunla oynar. "
-                    + "0: kimse, herkes kontrolcu. 1 ya da 2: hep o oyuncu.",
+            catch (Exception e) { Gunluk.LogError("Self-test setup failed, starting normally: " + e); }
+            KlavyeOyuncusu = Config.Bind("Input", "KeyboardPlayer", -1,
+                new ConfigDescription("Player who uses the keyboard and mouse. -1: automatic, player 1 keeps what they started with. "
+                    + "0: nobody, everyone uses a controller. 1 or 2: always that player.",
                     new AcceptableValueRange<int>(-1, 2)));
-            HudSilahBosluk = Config.Bind("Gorunum", "SilahKutusuBoslugu", 60,
-                "3. ve 4. oyuncunun silah kutusu, altindakinden kac piksel yukarida dursun.");
-            PanelGoster = Config.Bind("Gorunum", "DurumPaneli", true, "Deneme modunda (F10) sol ortadaki oyuncu/kontrolcu listesi; F6 ayrinti ekler. Normal oyunda hic gorunmez.");
+            HudSilahBosluk = Config.Bind("Display", "GunBoxSpacing", 60,
+                "How many pixels the gun boxes of players 3 and 4 sit above the one below.");
+            PanelGoster = Config.Bind("Display", "StatusPanel", true, "Player and controller list at the middle left in test mode (F10); F6 adds details. Never shown in a normal game.");
 
             Zorluk.Ayarla(Config);
 
-            var harmony = new Harmony("yerel.gungeon.dortlu");
+            var harmony = new Harmony("gungeon.fourplayer.coop");
             int tamam = 0, hata = 0;
             foreach (Type t in Assembly.GetExecutingAssembly().GetTypes())
             {
                 if (t.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0) continue;
                 try { harmony.CreateClassProcessor(t).Patch(); tamam++; }
-                catch (Exception e) { hata++; Gunluk.LogError("Yama tutmadi: " + t.Name + "\n" + e); }
+                catch (Exception e) { hata++; Gunluk.LogError("Patch failed: " + t.Name + "\n" + e); }
             }
-            Gunluk.LogInfo("Yamalar: " + tamam + " tamam, " + hata + " hatali.");
+            Gunluk.LogInfo("Patches: " + tamam + " applied, " + hata + " failed.");
 
-            var go = new GameObject("DortluYerel");
+            var go = new GameObject("GungeonFourPlayer");
             go.hideFlags = HideFlags.HideAndDontSave;
             DontDestroyOnLoad(go);
             Ornek = go.AddComponent<Surucu>();
@@ -50,7 +50,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Her karede calisan kisim: kontrolcu sahiplenme, katilma, deneme tuslari, panel.</summary>
+    /// <summary>Runs every frame: claiming controllers, joining, test keys, panel.</summary>
     public class Surucu : MonoBehaviour
     {
         private float _sonHata = -10f;
@@ -60,18 +60,18 @@ namespace DortluYerel
         private int _resimNo;
         private bool _ayrinti;
 
-        /// <summary>F5 ile, deneme modunda ayrica 15 saniyede bir. En cok 12 dosya, eskisinin ustune yazar.</summary>
+        /// <summary>With F5, and every 15 seconds in test mode. At most 12 files, overwriting the oldest.</summary>
         private void EkranGoruntusu()
         {
             bool sira = Sanal.Acik && !Sinama.Acik && Oyuncular.CoopAcik && !GameManager.Instance.IsLoadingLevel
                 && Time.realtimeSinceStartup > _sonrakiResim;
             if (!sira && !Input.GetKeyDown(KeyCode.F5)) return;
             _sonrakiResim = Time.realtimeSinceStartup + 15f;
-            string klasor = System.IO.Path.Combine(Paths.BepInExRootPath, "DortluYerel");
+            string klasor = System.IO.Path.Combine(Paths.BepInExRootPath, "GungeonFourPlayer");
             System.IO.Directory.CreateDirectory(klasor);
-            string dosya = System.IO.Path.Combine(klasor, "ekran-" + (_resimNo++ % 12) + ".png");
+            string dosya = System.IO.Path.Combine(klasor, "screen-" + (_resimNo++ % 12) + ".png");
             ScreenCapture.CaptureScreenshot(dosya);
-            Eklenti.Gunluk.LogInfo("Ekran goruntusu: " + dosya);
+            Eklenti.Gunluk.LogInfo("Screenshot: " + dosya);
         }
 
         private void Update()
@@ -87,7 +87,7 @@ namespace DortluYerel
                 if (n != _sonCihazSayisi)
                 {
                     _sonCihazSayisi = n;
-                    Eklenti.Gunluk.LogInfo("Bagli kontrolcu: " + n);
+                    Eklenti.Gunluk.LogInfo("Connected controller: " + n);
                     for (int i = 0; i < n; i++)
                         Eklenti.Gunluk.LogInfo("  [" + i + "] " + Cihazlar.Ad(InControl.InputManager.Devices[i]));
                 }

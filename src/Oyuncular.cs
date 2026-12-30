@@ -4,9 +4,9 @@ using Dungeonator;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    /// <summary>3. ve 4. oyuncunun dogmasi, kaydi ve silinmesi. PlayerIDX 2 ve 3 kullanilir.</summary>
+    /// <summary>Spawning, registering and removing players 3 and 4. They use PlayerIDX 2 and 3.</summary>
     internal static class Oyuncular
     {
         internal const int EnFazla = 4;
@@ -16,7 +16,7 @@ namespace DortluYerel
             Color.white, new Color(1f, 0.55f, 0.85f), new Color(0.5f, 0.9f, 1f), new Color(0.7f, 1f, 0.5f)
         };
 
-        // Yeniden baslatmada kimlerin geri dogacagi.
+        // Who respawns after a restart.
         private static readonly bool[] _istenen = new bool[EnFazla];
         private static readonly string[] _karakter = new string[EnFazla];
 
@@ -34,7 +34,7 @@ namespace DortluYerel
         internal static bool CoopTuru { get { return GameManager.HasInstance && GameManager.Instance.CurrentGameType == GameManager.GameType.COOP_2_PLAYER; } }
         internal static int EkSayisi { get { int n = 0; for (int id = 2; id < EnFazla; id++) if (_istenen[id]) n++; return n; } }
 
-        /// <summary>Oyuncunun karakter kalibinin adi, oyuncu yoksa null.</summary>
+        /// <summary>Name of the player's character prefab, or null if there is no player.</summary>
         internal static string Yol(int id)
         {
             PlayerController p = Bul(id);
@@ -89,7 +89,7 @@ namespace DortluYerel
             if (gm.IsFoyer && Foyer.Instance != null) Foyer.Instance.ProcessPlayerEnteredFoyer(p);
         }
 
-        /// <summary>Secimini yapan 3./4. oyuncuyu dogurur. Olmazsa nedenini dondurur, olursa null.</summary>
+        /// <summary>Spawns player 3 or 4 after they choose. Returns the reason on failure, null on success.</summary>
         internal static string Katil(int id, string karakter)
         {
             GameManager gm = GameManager.Instance;
@@ -109,7 +109,7 @@ namespace DortluYerel
             return null;
         }
 
-        /// <summary>2. oyuncu oyunun kuralinca Cultist dogar; secilen karakterle degistirir.</summary>
+        /// <summary>By the game's rule player 2 spawns as the Cultist; swaps them for the chosen character.</summary>
         internal static string IkinciyiDegistir(string karakter)
         {
             GameManager gm = GameManager.Instance;
@@ -120,7 +120,7 @@ namespace DortluYerel
             if (kalip == null) return "COULD NOT LOAD CHARACTER";
 
             Vector3 konum = eski.transform.position;
-            eski.SetInputOverride("dortlu: degisiyor");
+            eski.SetInputOverride("coop4: swapping");
             eski.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(eski.gameObject);
             gm.SecondaryPlayer = null;
@@ -128,20 +128,20 @@ namespace DortluYerel
             PlayerController yeni = Dogur(1, konum);
             gm.SecondaryPlayer = yeni;
             gm.RefreshAllPlayers();
-            // Hizli yeniden baslatmada oyun 2. oyuncuyu bundan uretir.
+            // On quick restart the game creates player 2 from this.
             GameManager.LastUsedCoopPlayerPrefab = kalip;
             DogumuTamamla(yeni);
             Cihazlar.EylemleriYenile();
             return null;
         }
 
-        /// <summary>F7, tek kisilik Foyer'de: oyunun Cultist konusmasinin yaptigini yapar (kontrolcu yokken Cultist gizlidir).</summary>
+        /// <summary>F7 in a single-player Foyer: does what the game's Cultist conversation does (the Cultist is hidden without a controller).</summary>
         internal static IEnumerator CoopBaslat()
         {
             GameManager gm = GameManager.Instance;
             if (!gm.IsFoyer || gm.IsSelectingCharacter || gm.PrimaryPlayer == null || gm.IsLoadingLevel || gm.IsPaused)
             {
-                Eklenti.Gunluk.LogInfo("F7: once Foyer'de 1. oyuncunun karakteri secilmeli.");
+                Eklenti.Gunluk.LogInfo("F7: player 1 must choose a character in the Foyer first.");
                 yield break;
             }
             gm.CurrentGameType = GameManager.GameType.COOP_2_PLAYER;
@@ -157,18 +157,18 @@ namespace DortluYerel
             DogumuTamamla(p);
             BraveInput.ReassignAllControllers(null);
             if (Foyer.Instance.OnCoopModeChanged != null) Foyer.Instance.OnCoopModeChanged();
-            Eklenti.Gunluk.LogInfo("Co-op F7 ile baslatildi.");
+            Eklenti.Gunluk.LogInfo("Co-op started with F7.");
         }
 
         private static GameObject KalipYukle(string ad)
         {
             try { return BraveResources.Load(ad) as GameObject; }
-            catch (Exception e) { Eklenti.Gunluk.LogWarning("Karakter yuklenemedi: " + ad + " " + e.Message); return null; }
+            catch (Exception e) { Eklenti.Gunluk.LogWarning("Could not load character: " + ad + " " + e.Message); return null; }
         }
 
         internal static bool Istenen(int id) { return _istenen[id]; }
 
-        /// <summary>Pilot'un gecmisi: oyuncunun yerine ikinci gemi. Secilen karakter unutulmaz.</summary>
+        /// <summary>The Pilot's past: a second ship in place of the player. The chosen character is remembered.</summary>
         internal static void GemiYap(int id) { Dogur(id, Vector3.zero, "PlayerCoopShip"); }
 
         private static PlayerController Dogur(int id, Vector3 konum) { return Dogur(id, konum, _karakter[id]); }
@@ -178,28 +178,28 @@ namespace DortluYerel
             GameObject kalip = KalipYukle(karakter);
             if (kalip == null)
             {
-                Eklenti.Gunluk.LogWarning(karakter + " bulunamadi, Cultist kullaniliyor.");
+                Eklenti.Gunluk.LogWarning(karakter + " not found, using the Cultist.");
                 kalip = KalipYukle("PlayerCoopCultist");
             }
-            if (kalip == null) { Eklenti.Gunluk.LogError("Hicbir karakter kalibi yuklenemedi."); return null; }
+            if (kalip == null) { Eklenti.Gunluk.LogError("Could not load any character prefab."); return null; }
 
             GameObject go = UnityEngine.Object.Instantiate(kalip, konum, Quaternion.identity);
             go.SetActive(true);
             PlayerController p = go.GetComponent<PlayerController>();
-            // Start bir sonraki karede calisir; numara ondan once verilmeli.
+            // Start runs on the next frame; the number must be set before that.
             p.PlayerIDX = id;
             p.ActorName = "Player ID " + id;
-            // Oyun yalniz 1. oyuncuda ses dinleyicisi birakir; ikinci bir dinleyici sesi bozar.
+            // The game keeps an audio listener on player 1 only; a second one breaks the sound.
             AkAudioListener dinleyici = go.GetComponent<AkAudioListener>();
             if (dinleyici) UnityEngine.Object.Destroy(dinleyici);
 
             GameManager.Instance.RefreshAllPlayers();
-            Eklenti.Gunluk.LogInfo("Oyuncu " + (id + 1) + " dogdu: " + kalip.name + " @ " + konum
-                + ", toplam " + GameManager.Instance.AllPlayers.Length);
+            Eklenti.Gunluk.LogInfo("Player " + (id + 1) + " spawned: " + kalip.name + " @ " + konum
+                + ", total " + GameManager.Instance.AllPlayers.Length);
             return p;
         }
 
-        /// <summary>Zindan oyunculari urettikten hemen sonra: eksik ek oyunculari geri dogur.</summary>
+        /// <summary>Right after the dungeon creates the players: respawn any missing extra player.</summary>
         internal static void ZindanOyunculariUretti()
         {
             if (!CoopAcik || !BolumUygun()) return;
@@ -222,15 +222,15 @@ namespace DortluYerel
             Cihazlar.Birak(id);
             PlayerController p = Bul(id);
             if (p == null) return;
-            p.SetInputOverride("dortlu: cikiyor");
+            p.SetInputOverride("coop4: leaving");
             p.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(p.gameObject);
             GameManager.Instance.RefreshAllPlayers();
             GameManager.Instance.MainCameraController.ClearPlayerCache();
-            Eklenti.Gunluk.LogInfo("Oyuncu " + (id + 1) + " cikti.");
+            Eklenti.Gunluk.LogInfo("Player " + (id + 1) + " left.");
         }
 
-        /// <summary>Co-op kapandiysa (tek kisilik mod) ekler de gider.</summary>
+        /// <summary>When co-op ends (single-player mode), the extra players go too.</summary>
         internal static void Temizle()
         {
             GameManager gm = GameManager.Instance;

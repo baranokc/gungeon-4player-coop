@@ -1,0 +1,59 @@
+GUNGEON 4-PLAYER LOCAL CO-OP 0.5.3 (Enter the Gungeon, Windows, Steam)
+
+WHO INSTALLS IT?
+Only the host. Everyone else installs nothing and joins through
+Steam Remote Play Together.
+
+INSTALL
+1. Close the game. Download the BepInEx 5.4.23 (win x64) zip from
+   https://github.com/BepInEx/BepInEx/releases
+2. Steam > Library > right click Enter the Gungeon > Manage >
+   Browse local files. This opens the folder that contains EtG.exe.
+3. Extract EVERYTHING in the BepInEx zip, then everything in this zip,
+   into that folder. winhttp.dll must sit right next to EtG.exe.
+4. Start the game from Steam. The first start can take a little longer.
+
+Upgrading from 0.5.2 or older? Delete BepInEx\plugins\DortluYerel first.
+
+The mod has not been tested together with other BepInEx mods or
+Mod the Gungeon.
+
+BACK UP YOUR SAVE (recommended, before installing)
+Paste this into Windows+R and copy the SlotA.* files somewhere safe:
+%USERPROFILE%\AppData\LocalLow\Dodge Roll\Enter the Gungeon
+
+INVITE FRIENDS
+In the game: Shift+Tab > Friends > right click >
+Invite to Remote Play Together.
+P2, P3 and P4 need a controller each. P1 can use keyboard and mouse
+or a controller.
+
+IF P1 USES A CONTROLLER
+- Connect at least two controllers. If P1 chooses a character and walks
+  with a controller, they keep that controller.
+- If P1 started on the keyboard, BACK/SELECT/VIEW on a free controller
+  moves them to it.
+
+JOINING
+1. P1 chooses a character on the game's own screen.
+2. Talk to the Cultist or press F7: P2 joins and chooses.
+3. P3 and P4 press START on a free controller and choose when it is
+   their turn. D-pad: change, A: confirm, B: cancel.
+F7: add a player   F8: remove the last player   F9: shift controllers
+F10 is a test mode; don't press it in a normal game.
+
+IF IT DOESN'T WORK
+- F7 does nothing: winhttp.dll is in the wrong place (step 3).
+- Your antivirus may have deleted winhttp.dll.
+- Open an issue and attach BepInEx\LogOutput.log.
+
+UNINSTALL
+Delete winhttp.dll, doorstop_config.ini, .doorstop_version,
+changelog.txt and the BepInEx folder. The game's own files are unchanged.
+
+STATUS
+Tested with virtual controllers. Not tested yet with real controllers,
+several real players or Remote Play Together. 0.5.3 compiles but has not
+been run in the game yet.
+
+BepInEx (LGPL-2.1): https://github.com/BepInEx/BepInEx

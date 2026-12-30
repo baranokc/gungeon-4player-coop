@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    /// <summary>Mod icin gercek kontrolcuden farksiz cihaz: sahibi yok, START/A/BACK ile kendisi katilir.</summary>
+    /// <summary>To the mod this device looks like a real controller: no owner, joins by itself with START/A/BACK.</summary>
     internal class SahteKol : InputDevice
     {
         internal readonly HashSet<InputControlType> Basili = new HashSet<InputControlType>();
@@ -16,11 +16,11 @@ namespace DortluYerel
             InputControlType.Action1, InputControlType.Action2, InputControlType.DPadRight, InputControlType.Start, InputControlType.Back
         };
 
-        internal SahteKol(int no) : base("Sahte kol " + no)
+        internal SahteKol(int no) : base("Fake controller " + no)
         {
             foreach (InputControlType t in _tus) AddControl(t, t.ToString());
-            AddControl(InputControlType.LeftStickLeft, "sol"); AddControl(InputControlType.LeftStickRight, "sag");
-            AddControl(InputControlType.LeftStickUp, "yukari"); AddControl(InputControlType.LeftStickDown, "asagi");
+            AddControl(InputControlType.LeftStickLeft, "left"); AddControl(InputControlType.LeftStickRight, "right");
+            AddControl(InputControlType.LeftStickUp, "up"); AddControl(InputControlType.LeftStickDown, "down");
         }
 
         public override void Update(ulong tik, float dt)
@@ -33,7 +33,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Oz sinama "klavyesiz": 1. oyuncu dahil herkes kontrolcuyle katilir ve yurur.</summary>
+    /// <summary>Self-test "no-keyboard": everyone including player 1 joins and walks with a controller.</summary>
     internal static class SinamaKol
     {
         private static IEnumerator Bas(SahteKol k, InputControlType t)
@@ -62,49 +62,49 @@ namespace DortluYerel
             for (int i = 0; i < 4; i++) { k[i] = new SahteKol(i + 1); InputManager.AttachDevice(k[i]); }
             yield return 0.5f;
             yield return Yuru(k[0], 0, yol);
-            yaz("tek kisiyken kolla yurume", 0, yol[0] > 0.5f, yol[0].ToString("0.0"));
+            yaz("walking with a controller when solo", 0, yol[0] > 0.5f, yol[0].ToString("0.0"));
 
             Eklenti.Ornek.StartCoroutine(Oyuncular.CoopBaslat());
             yield return bekle(() => Secim.Secen == 1, 8f);
             yield return 0.5f;
-            yaz("1. oyuncu kolunu korudu", 0, Cihazlar.KlavyeKimde == -1 && Cihazlar.Sahip(0) == k[0], Cihazlar.Ad(Cihazlar.Sahip(0)));
+            yaz("player 1 kept their controller", 0, Cihazlar.KlavyeKimde == -1 && Cihazlar.Sahip(0) == k[0], Cihazlar.Ad(Cihazlar.Sahip(0)));
             yield return Bas(k[1], InputControlType.Action1);
-            yaz("A ile baglanma", 1, Cihazlar.Sahip(1) == k[1], Cihazlar.Ad(Cihazlar.Sahip(1)));
+            yaz("connecting with A", 1, Cihazlar.Sahip(1) == k[1], Cihazlar.Ad(Cihazlar.Sahip(1)));
             yield return Bas(k[1], InputControlType.Action1);
             yield return 0.8f;
-            yaz("karakter secme", 1, Secim.Secen < 0, Secim.Uyari);
+            yaz("choosing a character", 1, Secim.Secen < 0, Secim.Uyari);
             for (int id = 2; id < 4; id++)
             {
                 yield return Bas(k[id], InputControlType.Start);
                 yield return 0.3f;
-                // Ilk bos karakterde baslar; dogrudan onaylanir.
+                // Starts on the first free character; confirm directly.
                 yield return Bas(k[id], InputControlType.Action1);
                 yield return 0.8f;
-                yaz("START ile katilma", id, Oyuncular.Bul(id) != null && Cihazlar.Sahip(id) == k[id], Secim.Uyari);
+                yaz("joining with START", id, Oyuncular.Bul(id) != null && Cihazlar.Sahip(id) == k[id], Secim.Uyari);
             }
             for (int id = 0; id < 4; id++)
             {
                 if (Oyuncular.Bul(id) == null) continue;
                 yield return Yuru(k[id], id, yol);
-                yaz("dort kisiyken kendi koluyla yurume", id, yol[0] > 0.5f, yol[0].ToString("0.0"));
+                yaz("walking with their own controller, four players", id, yol[0] > 0.5f, yol[0].ToString("0.0"));
             }
 
-            // 1. oyuncu klavyede baslamis olsaydi: bostaki kolda BACK.
+            // If player 1 had started on the keyboard: BACK on a free controller.
             Cihazlar.KlavyeyeDon();
             yield return 0.3f;
-            yaz("klavyeye donus", 0, Cihazlar.KlavyeKimde == 0, "");
+            yaz("back to the keyboard", 0, Cihazlar.KlavyeKimde == 0, "");
             yield return Bas(k[0], InputControlType.Back);
-            yaz("BACK ile kola gecis", 0, Cihazlar.KlavyeKimde == -1 && Cihazlar.Sahip(0) == k[0], "");
+            yaz("switching to a controller with BACK", 0, Cihazlar.KlavyeKimde == -1 && Cihazlar.Sahip(0) == k[0], "");
             yield return Yuru(k[0], 0, yol);
-            yaz("gecisten sonra yurume", 0, yol[0] > 0.5f, yol[0].ToString("0.0"));
+            yaz("walking after the switch", 0, yol[0] > 0.5f, yol[0].ToString("0.0"));
 
-            // Kol koparsa ve geri gelirse.
+            // If the controller disconnects and comes back.
             InputManager.DetachDevice(k[0]);
             yield return 0.4f;
-            yaz("kopan kol birakildi", 0, Cihazlar.Sahip(0) == null, "");
+            yaz("disconnected controller released", 0, Cihazlar.Sahip(0) == null, "");
             InputManager.AttachDevice(k[0]);
             yield return 0.4f;
-            yaz("geri takilan kol kendiliginden baglandi", 0, Cihazlar.Sahip(0) == k[0], "");
+            yaz("reconnected controller attached by itself", 0, Cihazlar.Sahip(0) == k[0], "");
             foreach (SahteKol d in k) InputManager.DetachDevice(d);
         }
     }

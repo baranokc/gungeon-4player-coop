@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
     /// <summary>
-    /// Karakter secme ekrani. Oyunun kendi secim kartinin parcalariyla cizilir: ayni yazi tipi, ayni portreler
-    /// (facecard), ayni baslangic esyasi resimleri. Olculer oyun pikseli, _o ile ekrana cevrilir.
+    /// Character selection screen. Drawn with parts of the game's own selection card: same font, same portraits
+    /// (facecard), same starting item pictures. Sizes are in game pixels, converted to the screen with _o.
     /// </summary>
     internal static class SecimEkrani
     {
@@ -24,11 +24,11 @@ namespace DortluYerel
         private static string _durum;
         private static float _o;
         private static float _sonHata = -10f;
-        /// <summary>Kurulurken cizilemeyen parca (sinama icin).</summary>
+        /// <summary>A part that couldn't be drawn during setup (for the self-test).</summary>
         internal static string Eksik = "";
         internal static bool Gorunur { get { return _pano && _pano.IsVisible; } }
 
-        /// <summary>Foyer'deki kartlar baska sahnede bellekten gitmesin diye burada tutulur.</summary>
+        /// <summary>Keeps the Foyer's cards from being unloaded in another scene.</summary>
         internal static void KartlariTopla()
         {
             _bayrak.Clear();
@@ -59,7 +59,7 @@ namespace DortluYerel
                     && !(AmmonomiconController.HasInstance && AmmonomiconController.Instance.IsOpen);
                 if (!acik) { Kapat(); return; }
                 if (_durum == null || _bayrak.Count == 0 && gm.IsFoyer) KartlariTopla();
-                // Foyer'in kendi karakter karti bizim ekranin altinda kalmasin.
+                // Don't leave the Foyer's own character card under our screen.
                 foreach (FoyerCharacterSelectFlag f in _bayrak) if (f) f.ClearOverheadElement();
 
                 string d = Durum();
@@ -72,7 +72,7 @@ namespace DortluYerel
             {
                 if (Time.realtimeSinceStartup - _sonHata < 5f) return;
                 _sonHata = Time.realtimeSinceStartup;
-                Eklenti.Gunluk.LogError("Secim ekrani: " + e);
+                Eklenti.Gunluk.LogError("Selection screen: " + e);
             }
         }
 
@@ -93,7 +93,7 @@ namespace DortluYerel
             return s;
         }
 
-        // ---------- Cizim ----------
+        // ---------- Drawing ----------
 
         private static dfAtlas _atlas;
         private static dfFontBase _yazi;
@@ -113,7 +113,7 @@ namespace DortluYerel
             int boy = 18 + KartBoy + (foyer ? 4 + 46 : 0) + 4 + 16;
 
             _pano = kok.Manager.AddControl<dfPanel>();
-            _pano.name = "Dortlu secim";
+            _pano.name = "Coop4 selection";
             _pano.Atlas = _atlas;
             _pano.Size = new Vector2(En, boy) * _o;
             _pano.RelativePosition = new Vector3(Mathf.Floor((ekran.x - En * _o) / 2f), Mathf.Floor((ekran.y - boy * _o) / 2f), 0f);
@@ -149,7 +149,7 @@ namespace DortluYerel
             {
                 if (bekler) { Yaz("WAITING", x, y + 48, KartEn, Gri); return; }
                 Yaz("PRESS", x, y + 32, KartEn, Gri);
-                // Oyunun START simgesi koyu; siyah zeminde gorunsun diye acik bir dugme ustunde.
+                // The game's START icon is dark; it sits on a light button so it shows on black.
                 Zemin(x + KartEn / 2 - 9, y + 48, 18, 14, new Color32(200, 200, 205, 255));
                 Yaz(Tus(id, InputControlType.Start), x, y + 48, KartEn, Color.white);
                 Yaz("TO JOIN", x, y + 64, KartEn, Gri);
@@ -170,7 +170,7 @@ namespace DortluYerel
             else Yaz("READY", x, y + 102, KartEn, new Color32(120, 230, 110, 255));
         }
 
-        /// <summary>Alttaki serit: butun acik karakterler; alinmis olanlar soluk, imlecteki cerceveli.</summary>
+        /// <summary>The strip at the bottom: every unlocked character; taken ones are faded, the current one is framed.</summary>
         private static void Kadro(int y)
         {
             List<string> hepsi = Secim.Yollar();
@@ -229,27 +229,27 @@ namespace DortluYerel
             l.Text = metin;
         }
 
-        /// <summary>Kartin sol ustunden oyun pikseliyle verilen yer, arayuz dunyasinda.</summary>
+        /// <summary>A position in game pixels from the card's top left, in UI world space.</summary>
         private static Vector3 Dunya(float x, float y)
         {
             float b = _o * _pano.PixelsToUnits();
             return _pano.GetCorners()[0] + new Vector3(x * b, -y * b, 0f);
         }
 
-        /// <summary>Oyunun kendi portresi. (x: orta, y: ust kenar.)</summary>
+        /// <summary>The game's own portrait. (x: centre, y: top edge.)</summary>
         private static void Portre(string yol, float x, float y, bool soluk)
         {
             Kart k;
             bool cultist = yol == "PlayerCoopCultist";
-            // Cultist'in Foyer'de karti yok ama portresi ayni resim takiminda var.
-            if (!_kart.TryGetValue(cultist ? "PlayerMarine" : yol, out k) || !k.Portre) { Eksik += yol + " portresi; "; return; }
+            // The Cultist has no card in the Foyer, but the portrait is in the same sprite collection.
+            if (!_kart.TryGetValue(cultist ? "PlayerMarine" : yol, out k) || !k.Portre) { Eksik += yol + " portrait; "; return; }
             var go = (GameObject)UnityEngine.Object.Instantiate(k.Portre);
             go.transform.parent = _pano.transform;
             var yuz = go.GetComponent<CharacterSelectFacecardIdleDoer>();
             string klip = cultist ? "cultist_facecard_idle" : string.IsNullOrEmpty(yuz.coreIdleAnimation) ? yuz.appearAnimation : yuz.coreIdleAnimation;
             yuz.enabled = false;
             tk2dSpriteAnimator oynat = go.GetComponent<tk2dSpriteAnimator>();
-            // Yoksa bir sonraki karede kendi acilis animasyonunu baslatir.
+            // Otherwise it starts its own intro animation on the next frame.
             oynat.playAutomatically = false;
             tk2dSpriteAnimationClip c = oynat.GetClipByName(klip);
             if (c == null) { Eksik += klip + "; "; }
@@ -273,7 +273,7 @@ namespace DortluYerel
             if (r) r.enabled = true;
         }
 
-        /// <summary>Oyunun kartindaki baslangic esyasi resimleri, yan yana ortali. (x, y: orta.)</summary>
+        /// <summary>The starting item pictures from the game's card, side by side and centred. (x, y: centre.)</summary>
         private static void Esyalar(string yol, float x, float y, bool soluk)
         {
             Kart k;
@@ -281,7 +281,7 @@ namespace DortluYerel
             {
                 var l = new List<dfSprite>(k.Esyalar.GetComponentsInChildren<dfSprite>(true));
                 l.Sort((a, b) => a.transform.localPosition.x.CompareTo(b.transform.localPosition.x));
-                // Kart resimleri 3 kat buyuk olculmus.
+                // The card pictures are measured at 3x.
                 float en = -4f;
                 foreach (dfSprite s in l) en += s.Size.x / 3f + 4f;
                 float sol = Mathf.Floor(x - en / 2f);
@@ -298,10 +298,10 @@ namespace DortluYerel
                 }
                 return;
             }
-            // Cultist: karti yok, esyalarin kendi resimleri.
+            // The Cultist has no card, so use the items' own sprites.
             var go = BraveResources.Load(yol) as GameObject;
             Kart ornek;
-            if (!go || !_kart.TryGetValue("PlayerMarine", out ornek) || !ornek.Portre) { Eksik += yol + " esyalari; "; return; }
+            if (!go || !_kart.TryGetValue("PlayerMarine", out ornek) || !ornek.Portre) { Eksik += yol + " items; "; return; }
             PlayerController p = go.GetComponent<PlayerController>();
             var no = new List<int>(p.startingGunIds);
             no.AddRange(p.startingActiveItemIds);
@@ -320,7 +320,7 @@ namespace DortluYerel
             foreach (tk2dBaseSprite s in resim)
             {
                 float en = s.GetUntrimmedBounds().size.x * 16f;
-                var g = new GameObject("esya");
+                var g = new GameObject("item");
                 g.transform.parent = _pano.transform;
                 tk2dSprite y2 = tk2dSprite.AddComponent(g, s.Collection, s.spriteId);
                 y2.usesOverrideMaterial = true;

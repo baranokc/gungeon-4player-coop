@@ -3,11 +3,11 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
     /// <summary>
-    /// Dusman gucu. Oyun 2 kiside cani 1.4 ile carpar (kisi basi +0.4), boss'un saniyede yiyebilecegi hasari da
-    /// (carpan + 2) / 2 ile buyutur. Ayni kural 3 ve 4 kisiye uzatilir; 1 ve 2 kiside hicbir seye dokunulmaz.
+    /// Enemy strength. With 2 players the game multiplies health by 1.4 (+0.4 per player) and raises the boss's damage
+    /// cap per second by (multiplier + 2) / 2. The same rule extends to 3 and 4 players; 1 and 2 players are untouched.
     /// </summary>
     internal static class Zorluk
     {
@@ -17,20 +17,20 @@ namespace DortluYerel
         {
             var can = new AcceptableValueRange<float>(0.1f, 20f);
             var hiz = new AcceptableValueRange<float>(0.1f, 3f);
-            _can3 = c.Bind("Zorluk", "DusmanCani3Kisi", 1.8f, new ConfigDescription("3 kiside dusman ve boss cani carpani (tek kisi = 1, oyunun 2 kisiligi = 1.4).", can));
-            _can4 = c.Bind("Zorluk", "DusmanCani4Kisi", 2.2f, new ConfigDescription("4 kiside dusman ve boss cani carpani.", can));
-            _hiz3 = c.Bind("Zorluk", "DusmanMermiHizi3Kisi", 0.95f, new ConfigDescription("3 kiside dusman mermisi hizi (tek kisi = 1, oyunun 2 kisiligi = 0.95).", hiz));
-            _hiz4 = c.Bind("Zorluk", "DusmanMermiHizi4Kisi", 0.95f, new ConfigDescription("4 kiside dusman mermisi hizi.", hiz));
+            _can3 = c.Bind("Difficulty", "EnemyHealth3Players", 1.8f, new ConfigDescription("Enemy and boss health multiplier with 3 players (solo = 1, the game's own 2-player value = 1.4).", can));
+            _can4 = c.Bind("Difficulty", "EnemyHealth4Players", 2.2f, new ConfigDescription("Enemy and boss health multiplier with 4 players.", can));
+            _hiz3 = c.Bind("Difficulty", "EnemyBulletSpeed3Players", 0.95f, new ConfigDescription("Enemy bullet speed with 3 players (solo = 1, the game's own 2-player value = 0.95).", hiz));
+            _hiz4 = c.Bind("Difficulty", "EnemyBulletSpeed4Players", 0.95f, new ConfigDescription("Enemy bullet speed with 4 players.", hiz));
         }
 
-        /// <summary>Oyundaki kisi sayisi. Kat kurulurken 3. ve 4. henuz dogmamis olabilir, o yuzden kayitli olana bakar.</summary>
+        /// <summary>Number of players in the game. Players 3 and 4 may not have spawned while a floor is built, so it checks who is registered.</summary>
         internal static int Kisi { get { return Oyuncular.CoopTuru ? 2 + Oyuncular.EkSayisi : 1; } }
 
         internal static float Can(int kisi) { return kisi >= 4 ? _can4.Value : kisi == 3 ? _can3.Value : kisi == 2 ? GameManager.Instance.COOP_ENEMY_HEALTH_MULTIPLIER : 1f; }
         internal static float Hiz(int kisi) { return kisi >= 4 ? _hiz4.Value : _hiz3.Value; }
         internal static float BossSinir(int kisi) { return (Can(kisi) + 2f) / 2f; }
 
-        /// <summary>Kat ortasinda biri katilir ya da cikarsa, o an var olan dusmanlar da yeni sayiya uyar.</summary>
+        /// <summary>If someone joins or leaves mid-floor, the enemies already there adjust to the new number.</summary>
         internal static void SayiDegisti(int once)
         {
             int simdi = Kisi;
@@ -44,7 +44,7 @@ namespace DortluYerel
                 if (s > 0f) BossSiniri.Alan.SetValue(a.healthHaver, s * sinir);
             }
             Projectile.UpdateEnemyBulletSpeedMultiplier();
-            Eklenti.Gunluk.LogInfo("Dusman gucu " + once + " kisilikten " + simdi + " kisilige: can x" + Can(simdi));
+            Eklenti.Gunluk.LogInfo("Enemy strength changed from " + once + " to " + simdi + " players: health x" + Can(simdi));
         }
     }
 

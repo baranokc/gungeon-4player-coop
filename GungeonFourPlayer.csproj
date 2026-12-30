@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net35</TargetFramework>
-    <AssemblyName>DortluYerel</AssemblyName>
-    <RootNamespace>DortluYerel</RootNamespace>
-    <Version>0.5.2</Version>
+    <AssemblyName>GungeonFourPlayer</AssemblyName>
+    <RootNamespace>GungeonFourPlayer</RootNamespace>
+    <Version>0.5.3</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <DebugType>none</DebugType>
-    <!-- Oyun baska yerdeyse: dotnet build -c Release -p:GungeonDir="D:\Oyunlar\Enter the Gungeon" -->
+    <!-- If the game is somewhere else: dotnet build -c Release -p:GungeonDir="D:\Games\Enter the Gungeon" -->
     <GungeonDir Condition="'$(GungeonDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Enter the Gungeon</GungeonDir>
     <OyunManaged>$(GungeonDir)\EtG_Data\Managed</OyunManaged>
     <BepCore>$(GungeonDir)\BepInEx\core</BepCore>

@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
     /// <summary>
-    /// Pilot'un gecmisi. Uc ve dort kiside her gemi oyuncusunun P1-P4 renginde olur; gemi cizimi paletli oldugu icin
-    /// yalniz palet degisir, hasar parlamasi ve yanip sonme ayni malzemede oyundaki gibi calisir.
-    /// Oyun yardimci gemiyi hep Cultist sayar: jenerikte dusen kisi ve bitis sayfasi secilen karakteri gosterir.
+    /// The Pilot's past. With three or four players each ship gets its player's P1-P4 colour. Ship art uses a palette,
+    /// so only the palette changes; damage flash and blinking run on the same material as in the game.
+    /// The game always treats the helper ship as the Cultist; the credits figure and the ending page show the chosen character.
     /// </summary>
     internal static class Gemiler
     {
@@ -17,7 +17,7 @@ namespace DortluYerel
 
         internal static void Sifirla() { for (int i = 0; i < _kimlik.Length; i++) { _kimlik[i] = null; _govde[i] = null; } }
 
-        /// <summary>Kursun atilirken: gemiler uretilince asil karakterler yok olur.</summary>
+        /// <summary>When the bullet is fired: the original characters are gone once the ships are created.</summary>
         internal static void Sakla()
         {
             Sifirla();
@@ -35,7 +35,7 @@ namespace DortluYerel
             return p.characterIdentity;
         }
 
-        /// <summary>Gemilerin Start'indan once cagrilir; paleti malzemeye oyunun kendi kodu koyar.</summary>
+        /// <summary>Called before the ships' Start; the game's own code puts the palette on the material.</summary>
         internal static void Giydir()
         {
             foreach (PlayerController p in GameManager.Instance.AllPlayers)
@@ -53,7 +53,7 @@ namespace DortluYerel
             if (_palet[id]) return _palet[id];
             Material m = g.sprite.renderer.sharedMaterial;
             Texture asil = m && m.HasProperty("_PaletteTex") ? m.GetTexture("_PaletteTex") : null;
-            if (!asil) { Eklenti.Gunluk.LogWarning("Gemi paleti bulunamadi."); return null; }
+            if (!asil) { Eklenti.Gunluk.LogWarning("Ship palette not found."); return null; }
             RenderTexture r = RenderTexture.GetTemporary(asil.width, asil.height, 0, RenderTextureFormat.ARGB32), once = RenderTexture.active;
             Graphics.Blit(asil, r);
             RenderTexture.active = r;
@@ -67,12 +67,12 @@ namespace DortluYerel
             t.filterMode = asil.filterMode;
             t.wrapMode = asil.wrapMode;
             t.Apply();
-            t.name = "gemi paleti P" + (id + 1);
+            t.name = "ship palette P" + (id + 1);
             Object.DontDestroyOnLoad(t);
             return _palet[id] = t;
         }
 
-        /// <summary>Govde oyuncunun rengine doner; isik-golge korunur, alev ve lambalar (kirmizi, turuncu, sari) kendi renginde kalir.</summary>
+        /// <summary>The hull takes the player's colour; shading is kept, flames and lights (red, orange, yellow) keep their own.</summary>
         private static Color Boya(Color c, Color renk)
         {
             float h, s, v;
@@ -101,7 +101,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Bitis sayfasi ikinci oyuncuyu hep Cultist simgesiyle yazar.</summary>
+    /// <summary>The ending page always shows the second player with the Cultist icon.</summary>
     [HarmonyPatch(typeof(AmmonomiconDeathPageController), "InitializeLeftPage")]
     internal static class IkinciSimgesi
     {
@@ -116,7 +116,7 @@ namespace DortluYerel
             foreach (dfLabel l in new[] { __instance.coopIndividualDeathsNumberLabel, __instance.killsLabel })
             {
                 if (!l) continue;
-                // Birinci simge kahramanin; Cultist kazandiysa o da Cultist olabilir, yalniz sonuncu degisir.
+                // The first icon is the hero's; if the Cultist won, it can be the Cultist too, so only the last one changes.
                 int i = l.Text.LastIndexOf(Cultist);
                 if (i >= 0) l.Text = l.Text.Substring(0, i) + Gemiler.Resim(k) + l.Text.Substring(i + Cultist.Length);
             }

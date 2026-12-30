@@ -3,9 +3,9 @@ using HarmonyLib;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    /// <summary>Hangi oyuncu hangi kontrolcuyu kullaniyor. Oyunun ikili eslemesinin yerine gecer (yalniz co-op'ta).</summary>
+    /// <summary>Which player uses which controller. Replaces the game's two-player mapping (co-op only).</summary>
     internal static class Cihazlar
     {
         private static readonly InputDevice[] _yuva = new InputDevice[Oyuncular.EnFazla];
@@ -15,7 +15,7 @@ namespace DortluYerel
         internal static readonly AccessTools.FieldRef<BraveInput, int> OyuncuNo =
             AccessTools.FieldRefAccess<BraveInput, int>("m_playerID");
 
-        // Otomatik ayarda (-1): 1. oyuncu co-op'a neyle girdiyse onunla surer.
+        // Automatic setting (-1): player 1 keeps whatever they used when co-op started.
         private static bool _p1Kol;
         private static bool _coopHazir;
         private static InputDevice _sonKol;
@@ -23,7 +23,7 @@ namespace DortluYerel
         private static bool Otomatik { get { return Eklenti.KlavyeOyuncusu.Value < 0; } }
         internal static int KlavyeKimde { get { return Otomatik ? (_p1Kol ? -1 : 0) : Eklenti.KlavyeOyuncusu.Value - 1; } }
 
-        /// <summary>Co-op disinda her karede: 1. oyuncu en son klavyeye mi, hangi kontrolcuye mi dokundu.</summary>
+        /// <summary>Every frame outside co-op: did player 1 last touch the keyboard, or which controller?</summary>
         internal static void TekKisiIzle()
         {
             if (Oyuncular.CoopTuru) return;
@@ -44,7 +44,7 @@ namespace DortluYerel
             else if (e.LastInputType != BindingSourceType.None) _sonKol = null;
         }
 
-        /// <summary>Co-op'un ilk karesi. Tek kontrolcu varsa oyunun kendi kurali kalir: o 2. oyuncunun, klavye 1.'nin.</summary>
+        /// <summary>First frame of co-op. With a single controller the game's own rule stays: it goes to player 2, the keyboard to player 1.</summary>
         private static void CoopBasladi()
         {
             _coopHazir = true;
@@ -52,10 +52,10 @@ namespace DortluYerel
             int adet = 0;
             for (int i = 0; i < InputManager.Devices.Count; i++) if (!(InputManager.Devices[i] is SanalCihaz)) adet++;
             if (adet >= 2 && _sonKol != null && Bagli(_sonKol)) BirinciyeVer(_sonKol);
-            else Eklenti.Gunluk.LogInfo("Oyuncu 1 klavye/farede (" + adet + " kontrolcu bagli). Bostaki kontrolcude BACK/SELECT: 1. oyuncu ona gecer.");
+            else Eklenti.Gunluk.LogInfo("Player 1 is on keyboard and mouse (" + adet + " controllers connected). BACK/SELECT on a free controller moves player 1 to it.");
         }
 
-        /// <summary>1. oyuncu klavyeyi birakip bu kontrolcuye gecer.</summary>
+        /// <summary>Player 1 leaves the keyboard and moves to this controller.</summary>
         private static void BirinciyeVer(InputDevice d)
         {
             _p1Kol = true;
@@ -67,7 +67,7 @@ namespace DortluYerel
         {
             _p1Kol = false;
             _yuva[0] = null;
-            Eklenti.Gunluk.LogInfo("Oyuncu 1 klavye/fareye dondu.");
+            Eklenti.Gunluk.LogInfo("Player 1 is back on keyboard and mouse.");
             EylemleriYenile();
         }
 
@@ -90,9 +90,9 @@ namespace DortluYerel
 
         internal static string Ad(InputDevice d)
         {
-            if (d == null) return "yok";
+            if (d == null) return "none";
             var x = d as XInputDevice;
-            return d.Name + (x != null ? " (XInput " + x.DeviceIndex + ")" : "") + (d.IsKnown ? "" : " [taninmiyor]");
+            return d.Name + (x != null ? " (XInput " + x.DeviceIndex + ")" : "") + (d.IsKnown ? "" : " [unknown]");
         }
 
         private static bool Bagli(InputDevice d)
@@ -109,7 +109,7 @@ namespace DortluYerel
             return false;
         }
 
-        /// <summary>Oyunda olan ama kontrolcusu olmayan ilk oyuncu, yoksa -1.</summary>
+        /// <summary>The first player in the game without a controller, or -1.</summary>
         private static int BosOyuncu(out int adet)
         {
             int ilk = -1;
@@ -127,7 +127,7 @@ namespace DortluYerel
         internal static void Guncelle()
         {
             if (!_coopHazir) CoopBasladi();
-            // Kontrolcusu kopan 1. oyuncu klavyeye uzanirsa oyunsuz kalmasin.
+            // If player 1's controller disconnects and they reach for the keyboard, keep them in the game.
             if (Otomatik && _p1Kol && _yuva[0] == null && KlavyeyeDokundu()) KlavyeyeDon();
 
             bool degisti = false;
@@ -136,7 +136,7 @@ namespace DortluYerel
                 if (_yuva[id] == null) continue;
                 bool kopuk = !Bagli(_yuva[id]);
                 if (!kopuk && id != KlavyeKimde) continue;
-                Eklenti.Gunluk.LogInfo("Oyuncu " + (id + 1) + " kontrolcuyu birakti" + (kopuk ? " (baglanti koptu)." : "."));
+                Eklenti.Gunluk.LogInfo("Player " + (id + 1) + " released the controller" + (kopuk ? " (disconnected)." : "."));
                 _yuva[id] = null;
                 degisti = true;
             }
@@ -155,7 +155,7 @@ namespace DortluYerel
 
             foreach (InputDevice d in bostakiler)
             {
-                // Basista degil birakista: yoksa yeni oyuncunun ilk karesinde START oyunu duraklatir.
+                // On release, not on press: otherwise START pauses the game on the new player's first frame.
                 bool start = d.GetControl(InputControlType.Command).WasReleased
                     || d.GetControl(InputControlType.Start).WasReleased;
                 bool a = d.Action1.WasReleased;
@@ -167,7 +167,7 @@ namespace DortluYerel
                 if (bos >= 0) { Ver(bos, d); return; }
                 int yeni = start ? Oyuncular.BosNumara() : -1;
                 if (yeni >= 0) { Ver(yeni, d); Secim.Ekle(yeni); return; }
-                // Dort kisi de iceride ve 1. oyuncu klavyede: bu kontrolcu ancak onundur.
+                // All four are in and player 1 is on the keyboard: this controller can only be theirs.
                 if (start && klavyede) { BirinciyeVer(d); return; }
             }
 
@@ -184,11 +184,11 @@ namespace DortluYerel
         internal static void Ver(int id, InputDevice d)
         {
             _yuva[id] = d;
-            Eklenti.Gunluk.LogInfo("Oyuncu " + (id + 1) + " <- " + Ad(d));
+            Eklenti.Gunluk.LogInfo("Player " + (id + 1) + " <- " + Ad(d));
             EylemleriYenile();
         }
 
-        /// <summary>Deneme icin (F9): kontrolculeri bir sonraki oyuncuya kaydirir; tek kontrolcuyle herkes denenebilir.</summary>
+        /// <summary>For testing (F9): shifts the controllers to the next player, so one controller can test everyone.</summary>
         internal static void Kaydir()
         {
             var sira = new List<int>();
@@ -198,7 +198,7 @@ namespace DortluYerel
             InputDevice son = _yuva[sira[sira.Count - 1]];
             for (int i = sira.Count - 1; i > 0; i--) _yuva[sira[i]] = _yuva[sira[i - 1]];
             _yuva[sira[0]] = son;
-            foreach (int id in sira) Eklenti.Gunluk.LogInfo("F9: Oyuncu " + (id + 1) + " <- " + Ad(_yuva[id]));
+            foreach (int id in sira) Eklenti.Gunluk.LogInfo("F9: Player " + (id + 1) + " <- " + Ad(_yuva[id]));
             EylemleriYenile();
         }
 
@@ -218,7 +218,7 @@ namespace DortluYerel
             InControlInputAdapter.SkipInputForRestOfFrame = true;
         }
 
-        /// <summary>Klavye/fare yalniz bir kiside; o kisi de kontrolcu dinlemez.</summary>
+        /// <summary>Only one player gets the keyboard and mouse, and that player ignores controllers.</summary>
         internal static void BaglamalariSinirla(BraveInput b)
         {
             GungeonActions e = Eylemler(b);

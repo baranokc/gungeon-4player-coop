@@ -2,8 +2,6 @@
 
 A BepInEx mod that lets **3 or 4 people** play *Enter the Gungeon* together on one PC. Friends can join from their own homes through Steam Remote Play Together; only the host installs the mod.
 
-[Türkçe](README.tr.md)
-
 ## What it does
 
 - Players 3 and 4 pick their own character, with a portrait and starting-gear card on the selection screen.
@@ -22,7 +20,9 @@ Games with one or two players keep the original balance.
 3. Extract the zip from [Releases](../../releases) into the same folder.
 4. Start the game from Steam.
 
-To remove the mod, delete `BepInEx/plugins/DortluYerel`.
+Upgrading from 0.5.2? Delete `BepInEx/plugins/DortluYerel` first. More detailed steps are in [docs/INSTALL.txt](docs/INSTALL.txt).
+
+To remove the mod, delete `BepInEx/plugins/GungeonFourPlayer`.
 
 ## Play
 
@@ -38,7 +38,7 @@ To remove the mod, delete `BepInEx/plugins/DortluYerel`.
 | `F8` | Remove the last player |
 | `F9` | Shift the controllers by one |
 
-Settings are in `BepInEx/config/yerel.gungeon.dortlu.cfg`.
+Settings are in `BepInEx/config/gungeon.fourplayer.coop.cfg`.
 
 ## Status
 
@@ -46,12 +46,12 @@ Tested on Windows with the Steam version of the game, using **virtual controller
 
 - several real people with real controllers
 - Remote Play Together
-- version 0.5.2 in the game (it compiles; the in-game tests were run on 0.5.0, and 0.5.1 added controller support for player 1)
+- version 0.5.3 in the game (it compiles; the in-game tests were run on 0.5.0, and 0.5.1 added controller support for player 1)
 - other BepInEx mods or Mod the Gungeon alongside this one
 
 A save that is quit mid-run and continued brings players 3 and 4 back without their items, because the game only stores two players. Punch-Out is not supported with three or four players.
 
-The full test list is in [docs/test-durumu.md](docs/test-durumu.md) (Turkish). If something breaks, open an issue and attach `BepInEx/LogOutput.log`.
+The full test list is in [docs/test-status.md](docs/test-status.md). If something breaks, open an issue and attach `BepInEx/LogOutput.log`.
 
 ## Build
 
@@ -61,7 +61,7 @@ You need the .NET SDK, the game, and BepInEx installed in the game folder.
 dotnet build -c Release -p:GungeonDir="C:\Program Files (x86)\Steam\steamapps\common\Enter the Gungeon"
 ```
 
-The game's own files are referenced from your installation and are not part of this repository. Code comments are in Turkish.
+The game's own files are referenced from your installation and are not part of this repository. Class and variable names in the code are Turkish; comments are in English.
 
 | File | Contents |
 |---|---|

@@ -6,11 +6,11 @@ using HarmonyLib;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    // ---------- Oyuncu listesi ----------
+    // ---------- Player list ----------
 
-    /// <summary>Oyun yalniz 2 kisiyi siralar; setter'lar m_players[0] ve [1]'e yazdigi icin sira PlayerIDX olmali.</summary>
+    /// <summary>The game only sorts 2 players; its setters write to m_players[0] and [1], so the order must be PlayerIDX.</summary>
     [HarmonyPatch(typeof(GameManager), "AllPlayers", MethodType.Getter)]
     internal static class SiraliOyuncular
     {
@@ -30,7 +30,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Asli "1. olmayan ilk Cultist"i secer; 3. oyuncuyu 2. sanmasin.</summary>
+    /// <summary>The original picks the first Cultist who isn't player 1; don't let it take player 3 for player 2.</summary>
     [HarmonyPatch(typeof(GameManager), "SecondaryPlayer", MethodType.Getter)]
     internal static class IkinciOyuncu
     {
@@ -39,7 +39,7 @@ namespace DortluYerel
             if (__instance.CurrentGameType == GameManager.GameType.SINGLE_PLAYER) return true;
             if (OyunSonu.Ham == 0 && (OyunSonu.Nisan >= 2 || OyunSonu.Kahraman > 0))
             {
-                // Kahraman degistiyse "ikinci" artik 1. oyuncudur.
+                // If the hero changed, the "second" is now player 1.
                 PlayerController v = Oyuncular.Bul(OyunSonu.Nisan >= 2 ? OyunSonu.Nisan : 0);
                 if (v) { __result = v; return false; }
             }
@@ -95,7 +95,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Oda temizlenince oyun yalniz ilk iki oyuncunun esyalarini doldurur.</summary>
+    /// <summary>When a room is cleared the game only charges the items of the first two players.</summary>
     [HarmonyPatch(typeof(PlayerController), "OnRoomCleared")]
     internal static class OdaTemizlendi
     {
@@ -107,7 +107,7 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Girdi ----------
+    // ---------- Input ----------
 
     [HarmonyPatch(typeof(InputManager), "GetActiveDeviceForPlayer")]
     internal static class OyuncununCihazi
@@ -130,8 +130,8 @@ namespace DortluYerel
             if (e == null) return;
             int id = Cihazlar.OyuncuNo(__instance);
             e.Device = Cihazlar.Sahip(id);
-            // Device null ise InControl son kullanilan kontrolcuye duser; kontrolcusuz oyuncu sussun.
-            // Deneme modunda klavye baska oyuncuyu suruyorsa asil sahibi de sussun.
+            // With a null Device InControl falls back to the last used controller; a player without one must stay silent.
+            // In test mode, if the keyboard drives another player, its real owner must stay silent too.
             bool sus = id == Cihazlar.KlavyeKimde ? Sanal.Yonetilen >= 0 : e.Device == null;
             if (e.ForceDisable != sus) e.ForceDisable = sus;
         }
@@ -159,7 +159,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Oyun m_instances[0..Count-1] diye dolasir; 3. ornek 2.den once olusursa anahtar hatasi cikar.</summary>
+    /// <summary>The game loops over m_instances[0..Count-1]; if the 3rd instance is created before the 2nd, that throws a key error.</summary>
     [HarmonyPatch(typeof(BraveInput), "GetInstanceForPlayer")]
     internal static class BoslukBirakma
     {
@@ -170,7 +170,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Oyun 1. disindaki herkesi "2. oyuncu tuslari" diye yazar; son soz 2. oyuncunun olsun.</summary>
+    /// <summary>The game saves everyone but player 1 as "player 2 bindings"; let player 2 have the last word.</summary>
     [HarmonyPatch(typeof(BraveInput), "SaveBindingInfoToOptions")]
     internal static class TusKaydi
     {
@@ -182,7 +182,7 @@ namespace DortluYerel
         }
     }
 
-    // ---------- HUD: 3. ve 4. oyuncu, 2. oyuncunun gostergesine yazmasin ----------
+    // ---------- HUD: keep players 3 and 4 from writing to player 2's display ----------
 
     [HarmonyPatch]
     internal static class HudKoruma
@@ -198,7 +198,7 @@ namespace DortluYerel
             {
                 MethodInfo m = AccessTools.Method(t, ad);
                 if (m != null) yield return m;
-                else Eklenti.Gunluk.LogWarning("HUD yontemi yok: " + ad);
+                else Eklenti.Gunluk.LogWarning("HUD method missing: " + ad);
             }
         }
 
@@ -250,7 +250,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Kopya cubuk yoksa ek oyuncu 2. oyuncunun cubuguna yazmasin.</summary>
+    /// <summary>Without a copied bar, an extra player must not write to player 2's bar.</summary>
     [HarmonyPatch(typeof(GameUIReloadBarController), "UpdateStatusBars")]
     internal static class DurumCubuklari
     {
@@ -260,7 +260,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Silah secme menusu: ek oyuncu kendi panelinde acar.</summary>
+    /// <summary>Gun menu: an extra player opens it in their own panel.</summary>
     [HarmonyPatch(typeof(GameUIRoot), "TriggerMetalGearGunSelect")]
     internal static class SilahMenusu
     {
@@ -297,7 +297,7 @@ namespace DortluYerel
         private static void Postfix(int targetPlayerIndex) { Hud.DoldurmayiTemizle(targetPlayerIndex); }
     }
 
-    /// <summary>Bu cagrilar yalniz "1. oyuncu mu" bilgisini tasir; kimin cagirdigi CagiranOyuncu'dan bilinir.</summary>
+    /// <summary>These calls only say whether it is player 1; the actual caller comes from CagiranOyuncu.</summary>
     [HarmonyPatch]
     internal static class AdYazilari
     {
@@ -320,7 +320,7 @@ namespace DortluYerel
         private static void Finalizer(PlayerController __state) { Hud.Cagiran = __state; }
     }
 
-    /// <summary>Haritada 3. ve 4. oyuncunun kendi isareti.</summary>
+    /// <summary>Separate map markers for players 3 and 4.</summary>
     [HarmonyPatch(typeof(Minimap), "UpdatePlayerPositionExact")]
     internal static class HaritaIsareti
     {
@@ -329,7 +329,7 @@ namespace DortluYerel
         {
             if (!Oyuncular.Ek(player)) return true;
             int no = player.PlayerIDX;
-            // Isaretleri once 1. oyuncunun cagrisi kurar.
+            // Player 1's call sets up the markers first.
             if (__instance.TemporarilyPreventMinimap || ___m_playerMarkers == null || ___m_playerMarkers.Count < 2) return false;
             while (___m_playerMarkers.Count <= no)
             {
@@ -371,11 +371,11 @@ namespace DortluYerel
                 }
                 yield return c;
             }
-            if (n != 1) Eklenti.Gunluk.LogError("HaritaYeri: 1 yer bekleniyordu, " + n + " bulundu.");
+            if (n != 1) Eklenti.Gunluk.LogError("Map position: expected 1 place, found " + n + ".");
         }
     }
 
-    /// <summary>Oyunun ayar menusu ucuncu kontrolcude hata verir ve kontrolcunun takilmasini yarida keser.</summary>
+    /// <summary>The game's options menu fails on a third controller and interrupts attaching it.</summary>
     [HarmonyPatch]
     internal static class AyarMenusuCihaz
     {

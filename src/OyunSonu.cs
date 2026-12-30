@@ -7,21 +7,21 @@ using Pathfinding;
 using HarmonyLib;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
     /// <summary>
-    /// Oyun sonu. Oyun gecmisin kahramanini hep 1. oyuncu sanir; vurulan baskasiysa PrimaryPlayer o kisi,
-    /// SecondaryPlayer 1. oyuncu olur (numaralar, kontrolculer ve HUD yerleri degismez).
-    /// 1. oyuncu ya da Cultist vurulduysa kahraman 0'dir ve iki kisilik oyunda hicbir sey degismez.
+    /// Endings. The game assumes the hero of a past is always player 1. If someone else was shot, PrimaryPlayer becomes
+    /// that player and SecondaryPlayer becomes player 1 (numbers, controllers and HUD positions stay the same).
+    /// If player 1 or the Cultist was shot, the hero is 0 and nothing changes in a two-player game.
     /// </summary>
     internal static class OyunSonu
     {
-        /// <summary>Yalniz sinama: duzeltmeleri kapatip oyunun eski halini olcmek icin.</summary>
+        /// <summary>Self-test only: turns the fixes off to measure the game's original behaviour.</summary>
         internal static bool Kapali;
         internal static int Kahraman;
-        /// <summary>Sandikta ibrenin ustunde oldugu 3./4. oyuncu.</summary>
+        /// <summary>The 3rd or 4th player under the needle at the chest.</summary>
         internal static int Nisan = -1;
-        /// <summary>Sifirdan buyukken oyuncu ozellikleri gercek 1. ve 2. oyuncuyu verir.</summary>
+        /// <summary>While above zero, the player properties return the real player 1 and player 2.</summary>
         internal static int Ham;
 
         internal static bool Gecmiste
@@ -29,7 +29,7 @@ namespace DortluYerel
             get { return GameManager.HasInstance && GameManager.Instance.CurrentLevelOverrideState == GameManager.LevelOverrideState.CHARACTER_PAST; }
         }
 
-        /// <summary>Iki kisilik olagan gecmiste kapali.</summary>
+        /// <summary>Off in a normal two-player past.</summary>
         internal static bool Devrede { get { return !Kapali && Gecmiste && (Esit.Var || Kahraman > 0); } }
 
         internal static void Sifirla() { Kahraman = 0; Nisan = -1; Duello.Bitir(); Gemiler.Sifirla(); }
@@ -56,7 +56,7 @@ namespace DortluYerel
             KonusmadaTopla(k);
         }
 
-        /// <summary>Konusma sirasinda ekran disinda kalan, kahramanin yanina gelir.</summary>
+        /// <summary>Anyone off screen during a conversation moves next to the hero.</summary>
         private static void KonusmadaTopla(PlayerController k)
         {
             CameraController c = GameManager.Instance.MainCameraController;
@@ -76,7 +76,7 @@ namespace DortluYerel
 
         internal static void Getir(PlayerController p, PlayerController kime)
         {
-            Eklenti.Gunluk.LogInfo("O" + (p.PlayerIDX + 1) + " gecmiste O" + (kime.PlayerIDX + 1) + " yanina alindi.");
+            Eklenti.Gunluk.LogInfo("P" + (p.PlayerIDX + 1) + " moved next to P" + (kime.PlayerIDX + 1) + ".");
             if (p is PlayerSpaceshipController)
             {
                 p.WarpToPoint(kime.transform.position.XY() + new Vector2((p.PlayerIDX - kime.PlayerIDX) * 3f, 0f));
@@ -87,7 +87,7 @@ namespace DortluYerel
             finally { Birlesme.Tek = false; }
         }
 
-        /// <summary>Convict'in arabasi: oyun ikinci oyuncuyu bekler. Kahraman binince herkes biner.</summary>
+        /// <summary>The Convict's car: the game waits for the second player. When the hero gets in, everyone does.</summary>
         private static void Araba(PlayerController k)
         {
             if (k.characterIdentity != PlayableCharacters.Convict) return;
@@ -114,8 +114,8 @@ namespace DortluYerel
         }
 
         /// <summary>
-        /// Kendi gecmisinde herkes Bullet'in silahini kullanir; oyun yenisini yalniz ilk ikisine verir.
-        /// Bullet baskasinin gecmisine yardima gelince de elinde silah olmaz: kosuya basladigi silah verilir.
+        /// In the Bullet's own past everyone uses the Bullet's gun; the game only gives it to the first two.
+        /// A Bullet helping in someone else's past has no gun either, so they get the one they started the run with.
         /// </summary>
         private static void SilahsizKalma(PlayerController k)
         {
@@ -129,11 +129,11 @@ namespace DortluYerel
                 Gun g = PickupObjectDatabase.GetById(no) as Gun;
                 if (!g) continue;
                 p.inventory.AddGunToInventory(g, true);
-                Eklenti.Gunluk.LogInfo("O" + (p.PlayerIDX + 1) + " gecmiste silah aldi: " + g.name);
+                Eklenti.Gunluk.LogInfo("P" + (p.PlayerIDX + 1) + " got a gun in the past: " + g.name);
             }
         }
 
-        /// <summary>Pilot'un gecmisinde oyun yalniz iki gemi uretir; kahraman hep 1. oyuncu olur.</summary>
+        /// <summary>In the Pilot's past the game creates only two ships, and the hero is always player 1.</summary>
         internal static void Uretildi(Dungeon d)
         {
             GameManager gm = GameManager.Instance;
@@ -143,7 +143,7 @@ namespace DortluYerel
                 if (p is PlayerSpaceshipController && p.PlayerIDX == 0) ilk = p;
             if (ilk)
             {
-                // Gemisi olmayan herkes gider; onceki kattan silinmeyi bekleyenler de numara tutmasin.
+                // Everyone without a ship goes; those from the previous floor waiting to be removed must not keep a number.
                 bool gemiVar = false;
                 foreach (PlayerController p in UnityEngine.Object.FindObjectsOfType<PlayerController>())
                 {
@@ -166,7 +166,7 @@ namespace DortluYerel
                 gm.SecondaryPlayer = null;
                 gm.RefreshAllPlayers();
                 Gemiler.Giydir();
-                foreach (PlayerController p in gm.AllPlayers) Eklenti.Gunluk.LogInfo("Gemi: O" + (p.PlayerIDX + 1) + " " + p.name);
+                foreach (PlayerController p in gm.AllPlayers) Eklenti.Gunluk.LogInfo("Ship: P" + (p.PlayerIDX + 1) + " " + p.name);
             }
             else if (d.StripPlayerOnArrival)
                 foreach (PlayerController p in gm.AllPlayers)
@@ -179,7 +179,7 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Kahraman ----------
+    // ---------- Hero ----------
 
     [HarmonyPatch(typeof(GameManager), "PrimaryPlayer", MethodType.Getter)]
     internal static class KahramanBirinci
@@ -194,7 +194,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Oyuncu uretimi numarayi PrimaryPlayer'a yazar, doldurma uyarisi yeri sirayla bulur: gercek sira gerekir.</summary>
+    /// <summary>Player creation writes the number to PrimaryPlayer and the reload warning finds its place by order: the real order is needed.</summary>
     [HarmonyPatch]
     internal static class GercekSira
     {
@@ -207,14 +207,14 @@ namespace DortluYerel
         private static void Finalizer() { OyunSonu.Ham--; }
     }
 
-    /// <summary>Hizli yeniden baslatma 1. oyuncunun kiyafetini saklar: kahraman once sifirlanir.</summary>
+    /// <summary>Quick restart stores player 1's costume: reset the hero first.</summary>
     [HarmonyPatch(typeof(GameManager), "QuickRestart")]
     internal static class YenidenBaslarken
     {
         private static void Prefix() { OyunSonu.Sifirla(); }
     }
 
-    /// <summary>Hizli yeniden baslatmada oyun 2. oyuncuyu hep Cultist yapar; secilen karakter kalmali.</summary>
+    /// <summary>On quick restart the game always makes player 2 the Cultist; keep the chosen character.</summary>
     [HarmonyPatch(typeof(GameManager), "CoopPlayerPrefabForNewGame", MethodType.Getter)]
     internal static class IkinciKarakterKalsin
     {
@@ -228,7 +228,7 @@ namespace DortluYerel
         private static void Prefix() { OyunSonu.Sifirla(); }
     }
 
-    // ---------- Sandik ----------
+    // ---------- Chest ----------
 
     [HarmonyPatch(typeof(ArkController), "CheckPlayerTarget")]
     internal static class HerkesVurulabilsin
@@ -241,7 +241,7 @@ namespace DortluYerel
             if (_icinde || OyunSonu.Kapali || !Esit.Var) return;
             if (target == Oyuncular.Bul(0)) { OyunSonu.Nisan = -1; return; }
             if (__result && target.PlayerIDX == 1) { OyunSonu.Nisan = -1; return; }
-            // Ikincinin sirasi: 3. ve 4. oyuncuya da bakilir; tutarsa "ikinci oyuncu" o anda odur.
+            // When it is the second player's turn, players 3 and 4 are checked too; on a match they become the "second player" for now.
             __result = false;
             OyunSonu.Nisan = -1;
             _icinde = true;
@@ -260,7 +260,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Kursun atildi: vurulan belli.</summary>
+    /// <summary>The bullet was fired: we know who was shot.</summary>
     [HarmonyPatch(typeof(TimeTubeCreditsController), "HandleTimeTubeCredits")]
     internal static class KursunAtildi
     {
@@ -275,16 +275,16 @@ namespace DortluYerel
             Gemiler.Sakla();
             PlayerController bir = Oyuncular.Bul(0), v = Oyuncular.Bul(shotPlayerID);
             if (shotPlayerID <= 0 || !v || !bir) return;
-            // Kursunu yapan 1. oyuncu sayilir; gecmis acik degilse bitis ekrani oyundaki gibi kalir.
+            // Player 1 counts as the one who made the bullet; if the past is locked, the ending screen stays as in the game.
             if (!bir.PastAccessible || !GameStatsManager.Instance.GetFlag(GungeonFlags.BLACKSMITH_BULLET_COMPLETE)) return;
             if (v.characterIdentity == PlayableCharacters.CoopCultist) return;
             v.PastAccessible = true;
             OyunSonu.Kahraman = shotPlayerID;
-            Eklenti.Gunluk.LogInfo("Vurulan O" + (shotPlayerID + 1) + " " + v.characterIdentity + ": gecmisin kahramani.");
+            Eklenti.Gunluk.LogInfo("Shot: P" + (shotPlayerID + 1) + " " + v.characterIdentity + ": hero of the past.");
         }
     }
 
-    /// <summary>Oyun otekilerden yalniz birini sandigin yanina ceker.</summary>
+    /// <summary>The game pulls only one of the others to the chest.</summary>
     [HarmonyPatch(typeof(ArkController), "Interact")]
     internal static class SandigaToplan
     {
@@ -295,7 +295,7 @@ namespace DortluYerel
             foreach (PlayerController p in GameManager.Instance.AllPlayers)
             {
                 if (p == interactor || !Oyuncular.Yasiyor(p)) continue;
-                // Ust uste duranlar ayri ayri vurulamaz.
+                // Players standing on top of each other can't be shot separately.
                 bool cakisik = false;
                 foreach (PlayerController o in GameManager.Instance.AllPlayers)
                     if (o != p && o.PlayerIDX < p.PlayerIDX && Vector2.Distance(o.CenterPosition, p.CenterPosition) < 1.3f) cakisik = true;
@@ -308,7 +308,7 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Gecmis ----------
+    // ---------- Pasts ----------
 
     [HarmonyPatch(typeof(PastCameraUtility), "LockConversation")]
     internal static class KonusmaKilidi
@@ -318,7 +318,7 @@ namespace DortluYerel
             if (!OyunSonu.Devrede) return;
             foreach (PlayerController p in OyunSonu.Otekiler(false)) p.SetInputOverride("past");
             if (Duello.Acik) return;
-            // Kapi arkasinda kalan olmasin: konusmaya en yakin kisinin yanina gelinir.
+            // Leave nobody behind a door: everyone moves next to the player closest to the conversation.
             PlayerController en = null;
             foreach (PlayerController p in GameManager.Instance.AllPlayers)
                 if (Oyuncular.Yasiyor(p) && p.gameObject.activeSelf && (!en || Vector2.Distance(p.CenterPosition, lockPos) < Vector2.Distance(en.CenterPosition, lockPos))) en = p;
@@ -338,7 +338,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Bazi gecmis konusmalari yalniz 1. oyuncuyla konusur; kahraman numarasi ne olursa olsun konusabilsin.</summary>
+    /// <summary>Some conversations in the pasts only work with player 1; let the hero talk whatever their number is.</summary>
     [HarmonyPatch(typeof(TalkDoerLite), "Interact")]
     internal static class KahramanKonussun
     {
@@ -348,7 +348,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Gecmisteki dusunce balonlari yalniz ilk iki oyuncunun tusunu dinler.</summary>
+    /// <summary>Thought bubbles in the pasts only listen to the first two players.</summary>
     [HarmonyPatch(typeof(BraveInput), "WasAdvanceDialoguePressed", new Type[0])]
     internal static class BalonuGec
     {
@@ -366,7 +366,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Bullet'in gecmisinde oyun yalniz ikinci oyuncunun silahini alir; otekiler de onunla ayni baslasin.</summary>
+    /// <summary>In the Bullet's past the game takes the gun of the second player only; the others start the same way.</summary>
     [HarmonyPatch(typeof(BulletPastRoomController), "Start")]
     internal static class BulletSilahlari
     {
@@ -387,7 +387,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Bullet'in gecmisi isareti kosuyu baslatan karaktere (P1) yazar; kahramana yazilmali.</summary>
+    /// <summary>The Bullet's past writes its flag to the character who started the run (P1); it belongs to the hero.</summary>
     [HarmonyPatch(typeof(GameStatsManager), "SetCharacterSpecificFlag", new[] { typeof(CharacterSpecificGungeonFlags), typeof(bool) })]
     internal static class IsaretKahramana
     {
@@ -401,13 +401,13 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Duello ----------
+    // ---------- Duel ----------
 
-    /// <summary>Uc ve dort kisilik Cultist duellosu: herkes tek, son ayakta kalan kazanir. Iki kiside oyununki calisir.</summary>
+    /// <summary>Cultist duel for three and four players: everyone for themselves, last one standing wins. With two, the game's own duel runs.</summary>
     internal static class Duello
     {
         internal static bool Acik;
-        /// <summary>Kursunla vurulan (Cultist).</summary>
+        /// <summary>The one shot with the bullet (Cultist).</summary>
         internal static int Cagiran = -1;
         private static bool _savas;
 
@@ -420,7 +420,7 @@ namespace DortluYerel
             return n;
         }
 
-        /// <summary>Son kisi olmez: ayni anda iki kisi olurse sonra vurulan ayakta kalir ve kazanir.</summary>
+        /// <summary>The last player can't die: if two die at once, the one hit later survives and wins.</summary>
         internal static bool Olmesin(HealthHaver h)
         {
             if (!Acik) return false;
@@ -437,25 +437,25 @@ namespace DortluYerel
 
         private static void Esitle(PlayerController p)
         {
-            // Hepsi alti vurusta olur: uc kalp, Robot'ta alti zirh.
+            // Everyone dies in six hits: three hearts, or six armor for the Robot.
             if (p.characterIdentity == PlayableCharacters.Robot) { p.healthHaver.Armor = 6f; return; }
             p.stats.SetBaseStatValue(PlayerStats.StatType.Health, 3f, p);
             p.healthHaver.Armor = 0f;
             p.healthHaver.FullHeal();
         }
 
-        /// <summary>Masadaki silah resmi, icerigi sonradan kurulabildigi icin iki kez gizlenir.</summary>
+        /// <summary>The gun picture on the table is hidden twice because its content may be set up later.</summary>
         private static void MasalariGizle()
         {
             foreach (RewardPedestal m in UnityEngine.Object.FindObjectsOfType<RewardPedestal>())
             {
                 var resim = AccessTools.Field(typeof(RewardPedestal), "m_itemDisplaySprite").GetValue(m) as tk2dBaseSprite;
-                Eklenti.Gunluk.LogInfo("Duello masasi resmi: " + (resim ? resim.name : "yok"));
+                Eklenti.Gunluk.LogInfo("Duel table picture: " + (resim ? resim.name : "none"));
                 if (resim && resim.gameObject != m.gameObject) resim.gameObject.SetActive(false);
             }
         }
 
-        /// <summary>Ortadan yurunerek varilabilen, tek ekrana sigan bir kose.</summary>
+        /// <summary>A corner that can be reached on foot from the middle and fits on one screen.</summary>
         internal static Vector2 Yer(RoomHandler oda, Vector2 orta, int id)
         {
             Vector2 istenen = orta + new Vector2(id % 2 == 0 ? -11f : 11f, id < 2 ? 4f : -2.5f);
@@ -481,8 +481,8 @@ namespace DortluYerel
         }
 
         /// <summary>
-        /// Oyun iki kisiyi silahsiz baslatir, iki masaya birer silah koyar. Uc ve dort kisiye yetmez:
-        /// masalar kapatilir, konusma bitince herkese ayni silah verilir.
+        /// The game starts two players unarmed and puts a gun on each of two tables. That isn't enough for three or four:
+        /// the tables are disabled and everyone gets the same gun when the conversation ends.
         /// </summary>
         private static Gun MasaSilahi(RoomHandler oda, ref Vector2 orta)
         {
@@ -492,7 +492,7 @@ namespace DortluYerel
             foreach (RewardPedestal m in UnityEngine.Object.FindObjectsOfType<RewardPedestal>())
             {
                 PickupObject icerik = m.contents ? m.contents : m.SpecificItemId >= 0 ? PickupObjectDatabase.GetById(m.SpecificItemId) : null;
-                Eklenti.Gunluk.LogInfo("Duello masasi @ " + m.transform.position + ": " + (icerik ? icerik.name + " #" + icerik.PickupObjectId : "bos"));
+                Eklenti.Gunluk.LogInfo("Duel table @ " + m.transform.position + ": " + (icerik ? icerik.name + " #" + icerik.PickupObjectId : "empty"));
                 if (!(icerik is Gun)) continue;
                 if (!g) g = PickupObjectDatabase.GetById(icerik.PickupObjectId) as Gun;
                 toplam += m.transform.position.XY() + new Vector2(0.9f, 1f);
@@ -510,13 +510,13 @@ namespace DortluYerel
             GameManager gm = GameManager.Instance;
             Acik = true;
             _savas = false;
-            Herkes(p => { p.SetInputOverride("duello"); p.healthHaver.IsVulnerable = false; });
+            Herkes(p => { p.SetInputOverride("duel"); p.healthHaver.IsVulnerable = false; });
             yield return null;
             Pixelator.Instance.TriggerPastFadeIn();
             GameStatsManager.Instance.SetFlag(GungeonFlags.COOP_PAST_REACHED, true);
             GameStatsManager.Instance.SetFlag(GungeonFlags.ITEMSPECIFIC_SUNLIGHT_SPEAR_UNLOCK, true);
             yield return null;
-            // Oyun, oyunculari yukleme biterken kendi yerine koyar; koseler ondan sonra secilir.
+            // The game puts the players in its own spots as loading ends; the corners are chosen after that.
             while (gm.IsLoadingLevel || Dungeon.IsGenerating) yield return null;
             yield return new WaitForSeconds(0.3f);
             PlayerController bir = Oyuncular.Bul(0), cultist = Oyuncular.Bul(Cagiran) ?? Oyuncular.Bul(1);
@@ -537,7 +537,7 @@ namespace DortluYerel
             MasalariGizle();
             PastCameraUtility.LockConversation(orta);
             yield return new WaitForSeconds(1f);
-            Herkes(p => Eklenti.Gunluk.LogInfo("Duello: O" + (p.PlayerIDX + 1) + " " + p.characterIdentity + " @ " + p.CenterPosition + ", kalp " + p.healthHaver.GetCurrentHealth() + ", zirh " + p.healthHaver.Armor + ", ekranda " + gm.MainCameraController.PointIsVisible(p.CenterPosition, 0f)));
+            Herkes(p => Eklenti.Gunluk.LogInfo("Duel: P" + (p.PlayerIDX + 1) + " " + p.characterIdentity + " @ " + p.CenterPosition + ", hearts " + p.healthHaver.GetCurrentHealth() + ", armor " + p.healthHaver.Armor + ", on screen " + gm.MainCameraController.PointIsVisible(p.CenterPosition, 0f)));
             yield return sahne.StartCoroutine(Konus(cultist, "#COOPPAST_COOP_01", -1));
             yield return sahne.StartCoroutine(Konus(cultist, "#COOPPAST_COOP_02", -1));
             yield return sahne.StartCoroutine(Konus(bir, "#COOPPAST_PLAYER_01", -1));
@@ -549,8 +549,8 @@ namespace DortluYerel
             GameManager.PVP_ENABLED = true;
             _savas = true;
             MasalariGizle();
-            Herkes(p => Eklenti.Gunluk.LogInfo("Duello basliyor: O" + (p.PlayerIDX + 1) + " @ " + p.CenterPosition + ", silah " + (p.CurrentGun ? p.CurrentGun.name : "-")));
-            Herkes(p => { p.ClearInputOverride("duello"); p.healthHaver.IsVulnerable = true; });
+            Herkes(p => Eklenti.Gunluk.LogInfo("Duel starts: P" + (p.PlayerIDX + 1) + " @ " + p.CenterPosition + ", gun " + (p.CurrentGun ? p.CurrentGun.name : "-")));
+            Herkes(p => { p.ClearInputOverride("duel"); p.healthHaver.IsVulnerable = true; });
             gm.DungeonMusicController.SwitchToBossMusic("Play_MUS_Boss_Theme_Beholster", gm.Dungeon.gameObject);
 
             var elenen = new HashSet<PlayerController>();
@@ -567,9 +567,9 @@ namespace DortluYerel
             _savas = false;
             kazanan.healthHaver.IsVulnerable = false;
             GameManager.PVP_ENABLED = false;
-            Herkes(p => p.SetInputOverride("duello"));
+            Herkes(p => p.SetInputOverride("duel"));
             OyunSonu.Kahraman = kazanan.PlayerIDX;
-            Eklenti.Gunluk.LogInfo("Duelloyu O" + (kazanan.PlayerIDX + 1) + " kazandi.");
+            Eklenti.Gunluk.LogInfo("The duel was won by P" + (kazanan.PlayerIDX + 1) + ".");
             CameraController k = gm.MainCameraController;
             k.OverridePosition = k.transform.position.XY();
             k.SetManualControl(true);
@@ -612,10 +612,10 @@ namespace DortluYerel
             AmmonomiconController.Instance.OpenAmmonomicon(true, true);
         }
 
-        /// <summary>Olenin cesedi kalir, kendisi gorunmez, carpmaz, tus dinlemez.</summary>
+        /// <summary>The body stays; the player is invisible, doesn't collide and ignores input.</summary>
         private static void Elendi(PlayerController p, HashSet<PlayerController> elenen)
         {
-            if (elenen.Add(p)) { p.SetInputOverride("duello"); Eklenti.Gunluk.LogInfo("Duello: O" + (p.PlayerIDX + 1) + " elendi, kalan " + Kalan()); }
+            if (elenen.Add(p)) { p.SetInputOverride("duel"); Eklenti.Gunluk.LogInfo("Duel: P" + (p.PlayerIDX + 1) + " is out, remaining " + Kalan()); }
             if (!p.IsGhost) return;
             if (p.IsVisible) p.IsVisible = false;
             p.specRigidbody.Velocity = Vector2.zero;
@@ -628,7 +628,7 @@ namespace DortluYerel
                 sira < 0 ? StringTableManager.GetString(anahtar) : StringTableManager.GetExactString(anahtar, sira), string.Empty, false,
                 TextBoxManager.BoxSlideOrientation.NO_ADJUSTMENT, true);
             yield return null;
-            // Basinda olmayan biri yuzunden kimse beklemesin: herkes gecebilir.
+            // Nobody has to wait for someone who is away: anyone can skip.
             bool gecildi = false;
             while (!gecildi)
             {

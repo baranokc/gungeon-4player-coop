@@ -8,12 +8,12 @@ using HarmonyLib;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    /// <summary>2. oyuncunun yapabildigini 3. ve 4. oyuncuya da actiran ortak yardimcilar.</summary>
+    /// <summary>Shared helpers that give players 3 and 4 what player 2 can do.</summary>
     internal static class Esit
     {
-        /// <summary>Oyunda en az bir ek oyuncu var mi? Yoksa hicbir yama davranisi degistirmez.</summary>
+        /// <summary>Is there at least one extra player? If not, no patch changes any behaviour.</summary>
         internal static bool Var
         {
             get { return Oyuncular.CoopAcik && GameManager.Instance.AllPlayers.Length > 2; }
@@ -41,7 +41,7 @@ namespace DortluYerel
         private static readonly AccessTools.FieldRef<PlayerStats, List<float>> Degerler =
             AccessTools.FieldRefAccess<PlayerStats, List<float>>("StatValues");
 
-        /// <summary>Degerleri hesaplanmis mi? Dogdugu karede henuz degildir.</summary>
+        /// <summary>Have the stats been calculated? Not yet on the frame the player spawns.</summary>
         internal static bool Hazir(PlayerController p) { return p && p.stats != null && Degerler(p.stats) != null; }
 
         internal static IEnumerable<PlayerController> Ekler()
@@ -49,11 +49,11 @@ namespace DortluYerel
             foreach (PlayerController p in GameManager.Instance.AllPlayers) if (Oyuncular.Ek(p)) yield return p;
         }
 
-        // ---------- Ekran disinda kalan geri gelsin ----------
+        // ---------- Bring back anyone left off screen ----------
 
         private static readonly float[] _disarida = new float[Oyuncular.EnFazla];
 
-        /// <summary>Ortak isinlanmalarin bir kismi yalniz iki kisiyi tasir; ekran disinda kalan 1,5 sn sonra yanina gelir.</summary>
+        /// <summary>Some shared teleports only move two players; anyone left off screen joins the others after 1.5 s.</summary>
         internal static void GerideKalan()
         {
             GameManager gm = GameManager.Instance;
@@ -75,7 +75,7 @@ namespace DortluYerel
                 foreach (PlayerController b in Yasayanlar(p))
                 {
                     if (b.IsFalling || !k.PointIsVisible(b.CenterPosition, 0f)) continue;
-                    Eklenti.Gunluk.LogInfo("O" + (id + 1) + " ekran disindaydi, O" + (b.PlayerIDX + 1) + " yanina alindi.");
+                    Eklenti.Gunluk.LogInfo("P" + (id + 1) + " was off screen, moved next to P" + (b.PlayerIDX + 1) + ".");
                     Birlesme.Tek = true;
                     try { p.ReuniteWithOtherPlayer(b, true); }
                     finally { Birlesme.Tek = false; }
@@ -85,11 +85,11 @@ namespace DortluYerel
         }
     }
 
-    // ---------- "Diger oyuncu" ----------
+    // ---------- The "other player" ----------
 
     /// <summary>
-    /// Oyun tek bir "diger" bilir. Uc ve fazla kiside: o kisi olmusse yasayan birine bakilir;
-    /// dirilten islerde ise olmus birine. "Kosu bitti mi" karari da boylece herkes olunce verilir.
+    /// The game knows a single "other". With three or more: if that player is dead, use a living one;
+    /// for revives, use a dead one. This way the run also ends only when everyone is dead.
     /// </summary>
     [HarmonyPatch(typeof(GameManager), "GetOtherPlayer")]
     internal static class DigerOyuncu
@@ -110,7 +110,7 @@ namespace DortluYerel
             if (Oyuncular.Yasiyor(__result)) return;
             PlayerController b = Oyuncular.YasayanBaska(p);
             if (b) { __result = b; return; }
-            // Herkes oldu: bekleyen klon ya da Dark Souls dirilisi kimdeyse o.
+            // Everyone is dead: whoever has a pending clone or Dark Souls revive.
             foreach (PlayerController o in GameManager.Instance.AllPlayers)
                 if (o && o != p && (Klon(o) || (o.IsDarkSoulsHollow && o.IsGhost))) { __result = o; return; }
         }
@@ -129,9 +129,9 @@ namespace DortluYerel
         private static void Finalizer() { DigerOyuncu.OluAra--; }
     }
 
-    // ---------- Dirilme ----------
+    // ---------- Revive ----------
 
-    /// <summary>Oyun "geriye tek kisi kaldi mi" diye bakip sandigi dirilten sandik yapar; ucte ve dortte bir olu yeter.</summary>
+    /// <summary>The game turns a chest into a revive chest when one player is left; with three or four, one dead player is enough.</summary>
     [HarmonyPatch(typeof(GameManager), "NumberOfLivingPlayers", MethodType.Getter)]
     internal static class YasayanSayisi
     {
@@ -152,7 +152,7 @@ namespace DortluYerel
             yield return AccessTools.Method(typeof(PlayerController), "ResurrectFromChest");
         }
 
-        /// <summary>Oyun oluyu yalniz ilk ikisi icinde arar; yasayan birine geldiyse asil oluye cevrilir.</summary>
+        /// <summary>The game only looks for the dead among the first two; if it picks a living player, switch to one who is really dead.</summary>
         private static bool Prefix(PlayerController __instance, MethodBase __originalMethod, object[] __args)
         {
             if (Duello.Acik) return false;
@@ -167,7 +167,7 @@ namespace DortluYerel
                     o.specRigidbody.enabled = true;
                     o.sprite.renderer.enabled = true;
                     __originalMethod.Invoke(o, __args);
-                    Eklenti.Gunluk.LogInfo("O" + (o.PlayerIDX + 1) + " dirildi (" + __originalMethod.Name + ").");
+                    Eklenti.Gunluk.LogInfo("P" + (o.PlayerIDX + 1) + " revived (" + __originalMethod.Name + ").");
                 }
             }
             finally { _icinde = false; }
@@ -183,7 +183,7 @@ namespace DortluYerel
         private static void Finalizer() { Icinde--; }
     }
 
-    /// <summary>1. ve 2. oyuncu yasiyor diye dirilten sandik eski haline donmesin.</summary>
+    /// <summary>Don't turn a revive chest back just because players 1 and 2 are alive.</summary>
     [HarmonyPatch(typeof(Chest), "UnbecomeCoopChest")]
     internal static class SandikKalsin
     {
@@ -199,17 +199,17 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Birlikte isinlanma ----------
+    // ---------- Teleporting together ----------
 
     [HarmonyPatch(typeof(PlayerController), "ReuniteWithOtherPlayer")]
     internal static class Birlesme
     {
-        /// <summary>Yalniz cagrilan oyuncu tasinsin.</summary>
+        /// <summary>Move only the player it was called for.</summary>
         internal static bool Tek;
 
         private static void Postfix(PlayerController __instance, PlayerController other, bool useDefaultVFX)
         {
-            // Hayalet kendi basina ekrana doner; o tek kisilik bir is.
+            // A ghost returns to the screen on its own; that is a single-player move.
             if (Tek || __instance.IsGhost || !Esit.Var) return;
             Tek = true;
             try
@@ -261,7 +261,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Kilitli odanin disinda kalan 1 sn sonra iceri alinir. Asli yalniz 1. ve 2. oyuncuya bakar.</summary>
+    /// <summary>Anyone left outside a sealed room is brought in after 1 s. The original only checks players 1 and 2.</summary>
     [HarmonyPatch(typeof(PlayerController), "HandleCoopSpecificTimers")]
     internal static class KilitliOda
     {
@@ -293,7 +293,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Cukurla kat gecisi: biri duserken herkes beklesin, bolum yalniz bir kez yuklensin.</summary>
+    /// <summary>Changing floors through a pit: everyone waits while one falls, and the level loads only once.</summary>
     [HarmonyPatch(typeof(PlayerController), "Fall")]
     internal static class CukurlaGecis
     {
@@ -326,7 +326,7 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Hasar kimin ----------
+    // ---------- Whose damage is it ----------
 
     [HarmonyPatch(typeof(PlayerController), "Start")]
     internal static class OyuncuAdi
@@ -348,8 +348,8 @@ namespace DortluYerel
     }
 
     /// <summary>
-    /// Hasar "secondaryplayer" diye 2. oyuncuya yazilir: esya dolumu ve boss hasari carpani ona gider.
-    /// Ek oyuncunun hasari ayni yoldan ama kendi adina islenir.
+    /// Damage is credited to player 2 as "secondaryplayer": item charge and the boss damage multiplier go to them.
+    /// An extra player's damage takes the same path but counts for that player.
     /// </summary>
     [HarmonyPatch(typeof(HealthHaver), "ApplyDamageDirectional")]
     internal static class HasarSahibi
@@ -385,11 +385,11 @@ namespace DortluYerel
                 }
                 yield return c;
             }
-            if (n != 2) Eklenti.Gunluk.LogWarning("Hasar sahibi: 2 yer bekleniyordu, " + n + " bulundu.");
+            if (n != 2) Eklenti.Gunluk.LogWarning("Damage owner: expected 2 places, found " + n + ".");
         }
     }
 
-    /// <summary>1. ve 2. oyuncu olmusken oyun boss'un son canini korur; 3. ya da 4. yasiyorsa korumasin.</summary>
+    /// <summary>When players 1 and 2 are dead the game protects the boss's last health; not if player 3 or 4 is alive.</summary>
     [HarmonyPatch(typeof(HealthHaver), "BossHealthSanityCheck")]
     internal static class BossOlebilsin
     {
@@ -399,7 +399,7 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Ortak degerler ve sinerji ----------
+    // ---------- Shared stats and synergies ----------
 
     [HarmonyPatch]
     internal static class ToplamDegerler
@@ -440,7 +440,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Oyun sinerjide 1. ve 2. oyuncunun esyalarini birlikte sayar; ekler 2.'nin yanina katilir.</summary>
+    /// <summary>For synergies the game counts the items of players 1 and 2 together; extra players are added next to player 2.</summary>
     [HarmonyPatch]
     internal static class SinerjiParcasi
     {
@@ -480,7 +480,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Cog of Battle bayragi iki kisilik; ek oyuncular 2.'nin bayragini paylasir, biri birakinca otekinden gitmesin.</summary>
+    /// <summary>The Cog of Battle flag is made for two; extra players share player 2's flag, and one dropping it doesn't take it from another.</summary>
     [HarmonyPatch]
     internal static class SavasCarki
     {
@@ -531,9 +531,9 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Oda ----------
+    // ---------- Rooms ----------
 
-    /// <summary>Oyun, icinde kimse kalmadi sandigi odadan her kare "cikis" yapar; baskasi icerideyse yapmasin.</summary>
+    /// <summary>The game "exits" a room every frame when it thinks nobody is left inside; not if someone else is still there.</summary>
     [HarmonyPatch]
     internal static class OdaGirisCikis
     {
@@ -580,7 +580,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Biri konusurken baskasi ayni anda konusma acamaz (oyunda yalniz "diger" oyuncuya bakilir).</summary>
+    /// <summary>Nobody can start a conversation while someone else is in one (the game only checks the "other" player).</summary>
     [HarmonyPatch(typeof(RoomHandler), "GetNearestInteractable")]
     internal static class TekKonusma
     {
@@ -626,7 +626,7 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Boss girisi ----------
+    // ---------- Boss intro ----------
 
     [HarmonyPatch]
     internal static class BossGirisi
@@ -651,9 +651,9 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Menu ve girdi ----------
+    // ---------- Menus and input ----------
 
-    /// <summary>Duraklatma menusunu ve boss girisini gecmeyi 3. ve 4. oyuncu da yapabilsin.</summary>
+    /// <summary>Let players 3 and 4 use the pause menu and skip the boss intro.</summary>
     [HarmonyPatch(typeof(BraveInput), "SecondaryPlayerInstance", MethodType.Getter)]
     internal static class IkinciGirdi
     {
@@ -700,9 +700,9 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Harita ----------
+    // ---------- Map ----------
 
-    /// <summary>Haritayi 1. ya da 2. oyuncu tutmuyorsa oyun kapatir; 3. ve 4. tutunca da acik kalsin.</summary>
+    /// <summary>The game closes the map unless player 1 or 2 holds it; keep it open for players 3 and 4 too.</summary>
     [HarmonyPatch(typeof(MinimapUIController), "Update")]
     internal static class HaritaTusu
     {
@@ -720,7 +720,7 @@ namespace DortluYerel
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> kod)
         {
-            // Ilk dort soru "harita kapansin mi"; besincisi her oyuncunun kendi tusu, ona dokunulmaz.
+            // The first four checks ask whether to close the map; the fifth is each player's own key and is left alone.
             int n = 0;
             foreach (CodeInstruction c in kod)
             {
@@ -732,11 +732,11 @@ namespace DortluYerel
                 }
                 yield return c;
             }
-            if (n != 5) Eklenti.Gunluk.LogWarning("Harita tusu: 5 yer bekleniyordu, " + n + " bulundu.");
+            if (n != 5) Eklenti.Gunluk.LogWarning("Map key: expected 5 places, found " + n + ".");
         }
     }
 
-    /// <summary>Haritanin sag esya sirasi 2., 3. ve 4. oyuncunundur; esyayi sahibi birakir.</summary>
+    /// <summary>The right item row on the map belongs to players 2, 3 and 4; the owner drops the item.</summary>
     [HarmonyPatch(typeof(MinimapUIController), "DropSelectedItem")]
     internal static class PasifEsyaBirak
     {
@@ -764,7 +764,7 @@ namespace DortluYerel
         }
     }
 
-    // ---------- Nisangah ve kamera ----------
+    // ---------- Crosshair and camera ----------
 
     [HarmonyPatch(typeof(GameCursorController), "DrawCursor")]
     internal static class Nisangah
@@ -791,7 +791,7 @@ namespace DortluYerel
         }
     }
 
-    /// <summary>Isinlanan takla kameraya "2. oyuncu burada" der; ek oyuncunun yeri kendi yeridir.</summary>
+    /// <summary>A teleporting roll tells the camera "player 2 is here"; an extra player's position is their own.</summary>
     [HarmonyPatch(typeof(CameraController), "GetPlayerPosition")]
     internal static class KameraYeri
     {

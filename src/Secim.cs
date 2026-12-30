@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
-    /// <summary>Karakter secimi: sira kimdeyse yalniz o secer, onaylayinca sira digerine gecer.</summary>
+    /// <summary>Character selection: only the player whose turn it is chooses, then the turn passes on.</summary>
     internal static class Secim
     {
-        private const string Kilit = "dortlu: karakter seciyor";
+        private const string Kilit = "coop4: choosing character";
 
         private class Aday
         {
@@ -53,7 +53,7 @@ namespace DortluYerel
             return yol;
         }
 
-        /// <summary>Bu karakteri almis olan baska oyuncu, yoksa -1.</summary>
+        /// <summary>Another player who already took this character, or -1.</summary>
         internal static int Sahibi(string yol)
         {
             foreach (PlayerController p in GameManager.Instance.AllPlayers)
@@ -61,7 +61,7 @@ namespace DortluYerel
             return -1;
         }
 
-        /// <summary>Imlec, alinmamis ilk karakterden baslar.</summary>
+        /// <summary>The cursor starts at the first character that isn't taken.</summary>
         private static void IlkBos()
         {
             _imlec = 0;
@@ -74,7 +74,7 @@ namespace DortluYerel
             if (_sira.Contains(id)) return;
             _sira.Add(id);
             if (_sira.Count == 1) IlkBos();
-            Eklenti.Gunluk.LogInfo("Oyuncu " + (id + 1) + " karakter secimi sirasina girdi (" + _sira.Count + ".).");
+            Eklenti.Gunluk.LogInfo("Player " + (id + 1) + " joined the character selection queue (" + _sira.Count + ").");
         }
 
         internal static void Sifirla()
@@ -97,7 +97,7 @@ namespace DortluYerel
             if (_sira.Contains(1))
             {
                 if (ikinci == null) { _sira.Remove(1); IlkBos(); }
-                // Secmeden zindana girildiyse Cultist kalir; tuslari kilitli kalmasin.
+                // If the dungeon starts before they choose, they stay the Cultist; don't leave their input locked.
                 else if (!foyer) { ikinci.ClearInputOverride(Kilit); _ikinciSecti = true; _sira.Remove(1); IlkBos(); }
                 else if (!ikinci.IsInputOverridden) ikinci.SetInputOverride(Kilit);
             }
@@ -105,14 +105,14 @@ namespace DortluYerel
 
             int id = _sira[0];
             InputDevice d = Cihazlar.Sahip(id);
-            // Klavye okları her zaman gecerli: kontrolcusuz denemede ve takilan birine yardimda ise yarar.
+            // The arrow keys always work: useful for testing without a controller or helping someone who is stuck.
             bool sol = Input.GetKeyDown(KeyCode.LeftArrow), sag = Input.GetKeyDown(KeyCode.RightArrow);
             bool tamam = Input.GetKeyDown(KeyCode.Return), vazgec = Input.GetKeyDown(KeyCode.Backspace);
             if (d != null)
             {
                 sol |= d.DPadLeft.WasPressed || d.LeftStickLeft.WasPressed;
                 sag |= d.DPadRight.WasPressed || d.LeftStickRight.WasPressed;
-                // Birakista: basis, dogan karakterin ilk hareketi sayilmasin.
+                // On release: the press must not become the new character's first action.
                 tamam |= d.Action1.WasReleased;
                 vazgec |= d.Action2.WasReleased;
             }
@@ -132,11 +132,11 @@ namespace DortluYerel
             string engel = sahip >= 0 ? "ALREADY TAKEN BY PLAYER " + (sahip + 1)
                 : id == 1 ? Oyuncular.IkinciyiDegistir(a.Yol) : Oyuncular.Katil(id, a.Yol);
             if (engel != null) { Uyari = engel; return; }
-            Eklenti.Gunluk.LogInfo("Oyuncu " + (id + 1) + " secti: " + a.Ad);
+            Eklenti.Gunluk.LogInfo("Player " + (id + 1) + " chose: " + a.Ad);
             Bitir(id);
         }
 
-        /// <summary>2. oyuncu vazgecerse Cultist kalir; 3. ve 4. siradan cikar.</summary>
+        /// <summary>If player 2 cancels they stay the Cultist; players 3 and 4 leave the queue.</summary>
         internal static void Vazgec()
         {
             if (_sira.Count == 0) return;
@@ -156,7 +156,7 @@ namespace DortluYerel
             if (p != null) p.ClearInputOverride(Kilit);
         }
 
-        /// <summary>Kayitta (ya da ayarla) acik butun karakterler; alinmis olanlar da listededir, secilemez.</summary>
+        /// <summary>Every character unlocked in the save; taken ones are listed too but can't be chosen.</summary>
         private static List<Aday> Hepsi()
         {
             if (_acik == null) _acik = AcikOlanlar();
@@ -169,7 +169,7 @@ namespace DortluYerel
             foreach (Object o in Resources.FindObjectsOfTypeAll(typeof(FoyerCharacterSelectFlag)))
             {
                 var f = (FoyerCharacterSelectFlag)o;
-                // Kaliplari degil, Foyer'de duranlari say. Kilitliyse oyunun kendi kosulu saglanmaz.
+                // Count the ones standing in the Foyer, not the prefabs. For a locked one the game's own condition fails.
                 if (!f || !f.gameObject.scene.IsValid() || f.IsCoopCharacter || !f.PrerequisitesFulfilled()) continue;
                 yollar.Add(f.CharacterPrefabPath);
             }
@@ -182,8 +182,8 @@ namespace DortluYerel
                     if (y != null && (y == _bilinen[i].Yol || y.EndsWith("/" + _bilinen[i].Yol))) ac = true;
                 if (ac) acik.Add(_bilinen[i]); else kilitli.Add(_bilinen[i].Ad);
             }
-            Eklenti.Gunluk.LogInfo("Secilebilir karakter: " + acik.Count
-                + (kilitli.Count > 0 ? ", kayitta kilitli: " + string.Join(", ", kilitli.ToArray()) : ""));
+            Eklenti.Gunluk.LogInfo("Available characters: " + acik.Count
+                + (kilitli.Count > 0 ? ", locked in the save: " + string.Join(", ", kilitli.ToArray()) : ""));
             return acik;
         }
     }

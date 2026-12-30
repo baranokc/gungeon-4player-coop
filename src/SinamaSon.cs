@@ -7,27 +7,27 @@ using HarmonyLib;
 using InControl;
 using UnityEngine;
 
-namespace DortluYerel
+namespace GungeonFourPlayer
 {
     /// <summary>
-    /// Oyun sonu sinamasi. "son" ile baslar, senaryolar ';' ile ayrilir:
-    /// son Marine,Rogue,Guide,Convict a=2 h=1 [kursunsuz] [ol=1|ol=hepsi] [k=2] [hiz=2]
-    /// a: sandigi acan, h: vurulan, ol: gecmiste olen, k: duelloyu kazanan (0'dan sayilir).
+    /// Self-test for the endings. Starts with "endings"; scenarios are separated by ';':
+    /// endings Marine,Rogue,Guide,Convict a=2 h=1 [no-bullet] [die=1|die=all] [k=2] [speed=2]
+    /// a: opens the chest, h: gets shot, die: dies in the past, k: wins the duel (counted from 0).
     /// </summary>
     internal static partial class Sinama
     {
         private static float _hiz = 1f;
         private static GameObject _hizNesnesi;
 
-        /// <summary>Sinamada zaman hizlandirilir; oyun carpanlari sildigi icin her karede yazilir.</summary>
+        /// <summary>Time runs faster in the self-test; the game clears its multipliers, so it is written every frame.</summary>
         internal static void HizUygula()
         {
             if (!Acik || _hiz == 1f || !GameManager.HasInstance) return;
-            if (!_hizNesnesi) { _hizNesnesi = new GameObject("sinama hizi"); UnityEngine.Object.DontDestroyOnLoad(_hizNesnesi); }
+            if (!_hizNesnesi) { _hizNesnesi = new GameObject("self-test speed"); UnityEngine.Object.DontDestroyOnLoad(_hizNesnesi); }
             BraveTime.SetTimeScaleMultiplier(_hiz, _hizNesnesi);
         }
 
-        private static void Bilgi(string s) { Eklenti.Gunluk.LogMessage("SINAMA SON | " + s); }
+        private static void Bilgi(string s) { Eklenti.Gunluk.LogMessage("TEST ENDINGS | " + s); }
 
         private static string Oku(string[] p, string ad, string yoksa)
         {
@@ -41,7 +41,7 @@ namespace DortluYerel
             return l != null ? l.dungeonSceneName : UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         }
 
-        /// <summary>Uzak odalar kapali durur; kapali nesneleri de bulur.</summary>
+        /// <summary>Distant rooms are inactive; this finds inactive objects too.</summary>
         private static T Sahnede<T>() where T : Component
         {
             foreach (T x in Resources.FindObjectsOfTypeAll<T>())
@@ -52,13 +52,13 @@ namespace DortluYerel
         private static string Kisi(int id)
         {
             PlayerController p = P(id);
-            if (!p) return "P" + (id + 1) + " YOK";
+            if (!p) return "P" + (id + 1) + " MISSING";
             Vector2 c = p.CenterPosition;
             CameraController k = GameManager.Instance.MainCameraController;
-            return "P" + (id + 1) + " " + p.characterIdentity + (p is PlayerSpaceshipController ? "(gemi)" : "") + " (" + c.x.ToString("0") + "," + c.y.ToString("0") + ")"
-                + (p.gameObject.activeSelf ? "" : " KAPALI") + (p.IsGhost ? " hayalet" : p.healthHaver.IsDead ? " OLU" : "") + (p.IsVisible ? "" : " gizli")
-                + (k && !k.PointIsVisible(c, 0f) ? " ekran-disi" : "") + " " + p.CurrentInputState
-                + " can " + p.healthHaver.GetCurrentHealth() + "+" + p.healthHaver.Armor + " silah " + (p.CurrentGun ? p.CurrentGun.name.Replace("(Clone)", "") : "-");
+            return "P" + (id + 1) + " " + p.characterIdentity + (p is PlayerSpaceshipController ? "(ship)" : "") + " (" + c.x.ToString("0") + "," + c.y.ToString("0") + ")"
+                + (p.gameObject.activeSelf ? "" : " INACTIVE") + (p.IsGhost ? " ghost" : p.healthHaver.IsDead ? " DEAD" : "") + (p.IsVisible ? "" : " hidden")
+                + (k && !k.PointIsVisible(c, 0f) ? " off-screen" : "") + " " + p.CurrentInputState
+                + " health " + p.healthHaver.GetCurrentHealth() + "+" + p.healthHaver.Armor + " gun " + (p.CurrentGun ? p.CurrentGun.name.Replace("(Clone)", "") : "-");
         }
 
         private static string Iz()
@@ -75,7 +75,7 @@ namespace DortluYerel
             string s = "";
             for (int id = 0; id < Kac; id++) s += "\n      " + Kisi(id);
             PlayerController b = gm.PrimaryPlayer, i = gm.SecondaryPlayer;
-            Bilgi(ne + " [" + Sahne() + ", " + gm.CurrentLevelOverrideState + "] kahraman " + (b ? "P" + (b.PlayerIDX + 1) : "yok") + ", ikinci " + (i ? "P" + (i.PlayerIDX + 1) : "yok") + s);
+            Bilgi(ne + " [" + Sahne() + ", " + gm.CurrentLevelOverrideState + "] hero " + (b ? "P" + (b.PlayerIDX + 1) : "none") + ", second " + (i ? "P" + (i.PlayerIDX + 1) : "none") + s);
         }
 
         private static IEnumerator SonAkisi()
@@ -85,13 +85,13 @@ namespace DortluYerel
             Eklenti.KlavyeOyuncusu.Value = 0;
             PanelGizle = true;
             int n = 0;
-            foreach (string ham in _bolum.Substring(3).Split(';'))
+            foreach (string ham in _bolum.Substring("endings".Length).Split(';'))
             {
                 string s = ham.Trim();
                 if (s.Length == 0) continue;
-                if (s == "incele") { Incele(); continue; }
+                if (s == "inspect") { Incele(); continue; }
                 n++;
-                Bilgi("==== SENARYO " + n + ": " + s);
+                Bilgi("==== SCENARIO " + n + ": " + s);
                 yield return Senaryo(n, s.Split(' '));
                 Birak();
                 _hiz = 1f;
@@ -113,7 +113,7 @@ namespace DortluYerel
             string s = "";
             foreach (PlayableCharacters c in Gecmisli)
                 if (GameStatsManager.Instance.GetCharacterSpecificFlag(c, CharacterSpecificGungeonFlags.KILLED_PAST)) s += " " + c;
-            return s.Length == 0 ? " hicbiri" : s;
+            return s.Length == 0 ? " none" : s;
         }
 
         private static IEnumerator Senaryo(int no, string[] par)
@@ -122,9 +122,9 @@ namespace DortluYerel
             string[] kim = par[0].Split(',');
             Kac = kim.Length;
             int a = int.Parse(Oku(par, "a", "0")), h = int.Parse(Oku(par, "h", "0"));
-            OyunSonu.Kapali = Array.IndexOf(par, "eski") >= 0;
-            _hiz = float.Parse(Oku(par, "hiz", "1"), System.Globalization.CultureInfo.InvariantCulture);
-            string on = "son" + no + "-";
+            OyunSonu.Kapali = Array.IndexOf(par, "original") >= 0;
+            _hiz = float.Parse(Oku(par, "speed", "1"), System.Globalization.CultureInfo.InvariantCulture);
+            string on = "endings" + no + "-";
 
             gm.CurrentGameType = GameManager.GameType.SINGLE_PLAYER;
             AccessTools.Method(typeof(MainMenuFoyerController), "NewGameInternal").Invoke(UnityEngine.Object.FindObjectOfType<MainMenuFoyerController>(), null);
@@ -132,7 +132,7 @@ namespace DortluYerel
             FoyerCharacterSelectFlag sec = null;
             foreach (FoyerCharacterSelectFlag f in UnityEngine.Object.FindObjectsOfType<FoyerCharacterSelectFlag>())
                 if (f.CharacterPrefabPath.EndsWith("Player" + kim[0])) sec = f;
-            if (sec == null) { Yaz("P1 secimi " + kim[0], 0, false, "Foyer'de yok"); yield break; }
+            if (sec == null) { Yaz("P1 selection " + kim[0], 0, false, "not in the Foyer"); yield break; }
             Foyer.Instance.StartCoroutine(Foyer.Instance.OnSelectedCharacter(0f, sec));
             yield return Bekle(() => gm.PrimaryPlayer != null && !gm.IsSelectingCharacter, 15f);
             yield return 2f;
@@ -156,19 +156,19 @@ namespace DortluYerel
             if (eski != null) eski.SetFlag(CharacterSpecificGungeonFlags.KILLED_PAST, false);
             GameStatsManager.Instance.SetFlag(GungeonFlags.BLACKSMITH_BULLET_COMPLETE, true);
 
-            // Demirci katı: ejderhadan sonraki perde. Kattaki yuruyus atlanir, perdeden gercekten gecilir.
+            // Forge floor: the curtain after the dragon. The walk through the floor is skipped, the curtain is crossed for real.
             Foyer.Instance.OnDepartedFoyer();
             gm.LoadCustomLevel("tt_forge");
             yield return 1f;
             yield return Bekle(() => Oynanir(), 90f);
             yield return 5f;
             foreach (PlayerController p in gm.AllPlayers) p.healthHaver.IsVulnerable = false;
-            bool kursunsuz = Array.IndexOf(par, "kursunsuz") >= 0;
+            bool kursunsuz = Array.IndexOf(par, "no-bullet") >= 0;
             if (!kursunsuz) gm.PrimaryPlayer.PastAccessible = true;
-            Durum("demirci kati");
+            Durum("forge floor");
             BulletVeilController perde = Sahnede<BulletVeilController>();
-            if (!perde) { Yaz("perde", 0, false, "yok"); yield break; }
-            // Kat yuruyerek gecilmedigi icin kursun odasi uyuyor; oyunda perdeye gelince uyaniktir.
+            if (!perde) { Yaz("curtain", 0, false, "none"); yield break; }
+            // The floor wasn't walked, so the bullet room is asleep; in the game it is awake by the time you reach the curtain.
             RoomHandler ko = Sahnede<ArkController>().transform.position.GetAbsoluteRoom();
             AccessTools.Method(typeof(RoomHandler), "SetRoomActive").Invoke(ko, new object[] { true });
             for (int id = 0; id < Kac; id++) P(id).WarpToPoint(perde.transform.position.XY() + new Vector2(0f, -5f));
@@ -176,7 +176,7 @@ namespace DortluYerel
             Vector2 on_ = perde.specRigidbody.UnitBottomCenter + new Vector2(0f, -4f);
             for (int id = 0; id < Kac; id++) P(id).WarpToPoint(on_ + new Vector2(id - 1.5f, 0f));
             yield return 2f;
-            Resim(on + "perde");
+            Resim(on + "curtain");
             int yurur = Mathf.Min(Kac - 1, a);
             P(yurur).WarpToPoint(on_ + new Vector2(0f, 1f));
             Eller[yurur].Sol = Vector2.up;
@@ -184,20 +184,20 @@ namespace DortluYerel
             if (gm.CurrentLevelOverrideState != GameManager.LevelOverrideState.END_TIMES)
             {
                 var wp = perde.GetComponent<WarpPointHandler>();
-                Bilgi("perde yuruyunce tetiklenmedi; P" + (yurur + 1) + " " + P(yurur).specRigidbody.UnitCenter + " perde " + wp.specRigidbody.UnitBottomLeft + "-" + wp.specRigidbody.UnitTopRight
-                    + " hedef " + AccessTools.Field(typeof(WarpPointHandler), "m_targetWarper").GetValue(wp) + " kapali " + wp.DISABLED_TEMPORARILY + " " + wp.OnlyReceiver);
+                Bilgi("walking did not trigger the curtain; P" + (yurur + 1) + " " + P(yurur).specRigidbody.UnitCenter + " curtain " + wp.specRigidbody.UnitBottomLeft + "-" + wp.specRigidbody.UnitTopRight
+                    + " target " + AccessTools.Field(typeof(WarpPointHandler), "m_targetWarper").GetValue(wp) + " disabled " + wp.DISABLED_TEMPORARILY + " " + wp.OnlyReceiver);
                 AccessTools.Method(typeof(WarpPointHandler), "HandleTriggerEntered").Invoke(wp, new object[] { P(yurur).specRigidbody, null, null });
                 yield return Bekle(() => gm.CurrentLevelOverrideState == GameManager.LevelOverrideState.END_TIMES, 6f);
             }
             Birak();
             yield return 4f;
             ArkController sandik = Sahnede<ArkController>();
-            Durum("kursun odasi");
-            Resim(on + "kursun-odasi");
+            Durum("bullet room");
+            Resim(on + "bullet-room");
             for (int id = 0; id < Kac; id++)
-                Yaz("kursun odasina gelme", id, P(id) && P(id).CurrentRoom == sandik.transform.position.GetAbsoluteRoom(), "");
+                Yaz("arriving in the bullet room", id, P(id) && P(id).CurrentRoom == sandik.transform.position.GetAbsoluteRoom(), "");
 
-            // Sandik
+            // Chest
             Vector2 y = sandik.specRigidbody.UnitBottomCenter;
             for (int id = 0; id < Kac; id++) P(id).WarpToPoint(y + new Vector2((id - 1.5f) * 2f, -1.6f));
             yield return 0.5f;
@@ -206,16 +206,16 @@ namespace DortluYerel
             yield return Bas(a, 0.15f, InputControlType.Action1);
             yield return 0.5f;
             var acildi = AccessTools.Field(typeof(ArkController), "m_hasBeenInteracted");
-            Yaz("sandigi acma", a, (bool)acildi.GetValue(sandik), "");
+            Yaz("opening the chest", a, (bool)acildi.GetValue(sandik), "");
             ClockhairController ibre = null;
             yield return Bekle(() => (ibre = UnityEngine.Object.FindObjectOfType<ClockhairController>()) != null, 40f);
             yield return 1.5f;
-            Resim(on + "silah-elde");
-            Yaz("silahi alma", a, ibre != null, "");
+            Resim(on + "gun-in-hand");
+            Yaz("taking the gun", a, ibre != null, "");
             if (ibre == null) yield break;
             yield return 2f;
-            // Nisan cubukla: hedefe gelince ates basili tutulur, sonra birakilir.
-            // Son anda ibre titrer; iskalarsa gercek oyuncu gibi yeniden dener.
+            // Aim with the stick: hold fire once on target, then release.
+            // The needle shakes at the end; on a miss, try again like a real player.
             for (int deneme = 0; deneme < 5 && ibre && !TimeTubeCreditsController.IsTimeTubing; deneme++)
             {
                 float son = Time.realtimeSinceStartup + 9f, basili = 0f;
@@ -225,17 +225,17 @@ namespace DortluYerel
                     Vector2 fark = P(h).CenterPosition - (ibre.transform.position.XY() + new Vector2(-0.375f, 0.25f));
                     Eller[a].Sag = fark.magnitude < 0.06f ? Vector2.zero : Vector2.ClampMagnitude(fark * 1.2f, 1f);
                     if (fark.magnitude < 0.5f || basili > 0f) { Eller[a].Basili.Add(Ates(a)); basili += BraveTime.DeltaTime; }
-                    if (basili > 1f && !cekildi) { cekildi = true; Resim(on + "nisan"); }
+                    if (basili > 1f && !cekildi) { cekildi = true; Resim(on + "aim"); }
                     yield return null;
                 }
-                Bilgi("nisan " + deneme + ": basili " + basili.ToString("0.0") + " sn" + (ibre ? ", uzaklik " + Vector2.Distance(P(h).CenterPosition, ibre.transform.position.XY() + new Vector2(-0.375f, 0.25f)).ToString("0.00") : ""));
+                Bilgi("aim " + deneme + ": held " + basili.ToString("0.0") + " s" + (ibre ? ", distance " + Vector2.Distance(P(h).CenterPosition, ibre.transform.position.XY() + new Vector2(-0.375f, 0.25f)).ToString("0.00") : ""));
                 Birak();
                 yield return Bekle(() => TimeTubeCreditsController.IsTimeTubing, 1.2f);
                 if (basili == 0f) break;
             }
             bool vuruldu = TimeTubeCreditsController.IsTimeTubing;
-            Yaz("vurulabilme (vuran P" + (a + 1) + ")", h, vuruldu, "");
-            Resim(on + "vuruldu");
+            Yaz("can be shot (by P" + (a + 1) + ")", h, vuruldu, "");
+            Resim(on + "shot");
             if (!vuruldu) { yield return AnaMenuyeZorla(); yield break; }
 
             yield return Gecmis(on, par, h);
@@ -245,7 +245,7 @@ namespace DortluYerel
         {
             Birak();
             _hiz = 1f;
-            Bilgi("ana menuye zorla donuluyor");
+            Bilgi("forcing a return to the main menu");
             GameManager.Instance.LoadCharacterSelect(true);
             yield return 5f;
         }
@@ -266,8 +266,8 @@ namespace DortluYerel
         private static IEnumerator Gecmis(string on, string[] par, int h)
         {
             GameManager gm = GameManager.Instance;
-            string ol = Oku(par, "ol", "");
-            float bas = Time.realtimeSinceStartup, sinir = float.Parse(Oku(par, "sure", "150"));
+            string ol = Oku(par, "die", "");
+            float bas = Time.realtimeSinceStartup, sinir = float.Parse(Oku(par, "time", "150"));
             float sonLog = 0f, sonIs = 0f, sonVurus = 0f, bossBas = 0f;
             bool geldi = false, konustu = false, bossVar = false, bossOldu = false, jenerik = false, duello = false;
             int arabada = 0;
@@ -285,32 +285,32 @@ namespace DortluYerel
                     geldi = true;
                     sahne = Sahne();
                     yield return 2f;
-                    Durum("gecmise varis");
-                    Resim(on + "varis");
+                    Durum("arrival in the past");
+                    Resim(on + "arrival");
                     yield return 0.5f;
-                    for (int id = 0; id < Kac; id++) Yaz("gecmise gelme " + sahne, id, P(id) != null, P(id) ? P(id).name : "yok");
+                    for (int id = 0; id < Kac; id++) Yaz("arriving in the past " + sahne, id, P(id) != null, P(id) ? P(id).name : "none");
                     foreach (PlayerController p in gm.AllPlayers) p.healthHaver.IsVulnerable = false;
                 }
-                // Jenerik: basili tutmak hizlandirir.
+                // Credits: holding the button speeds them up.
                 if (TimeTubeCreditsController.IsTimeTubing)
                 {
-                    if (geldi && !jenerik) { jenerik = true; Durum("jenerik"); yield return 1f; Resim(on + "jenerik"); yield return 1.5f; Resim(on + "jenerik2"); }
+                    if (geldi && !jenerik) { jenerik = true; Durum("credits"); yield return 1f; Resim(on + "credits"); yield return 1.5f; Resim(on + "credits2"); }
                     for (int id = 0; id < Kac; id++) Eller[id].Basili.Add(InputControlType.Action1);
                     yield return 0.2f;
                     continue;
                 }
-                // Bitis sayfasinda A "Quick Restart" demektir.
+                // On the ending page A means "Quick Restart".
                 if (AmmonomiconController.HasInstance && AmmonomiconController.Instance.IsOpening) { Birak(); yield return 0.2f; continue; }
                 string iz = Iz();
                 if (iz != sonIz) { sonIz = iz; degisme = t; }
-                if (geldi && t - degisme > 35f) { Bilgi("35 saniyedir hicbir sey degismiyor"); break; }
-                if (geldi && t - sonLog > 10f) { sonLog = t; Durum("sure " + (t - bas).ToString("0")); Resim(on + "t" + (t - bas).ToString("000")); }
+                if (geldi && t - degisme > 35f) { Bilgi("nothing has changed for 35 seconds"); break; }
+                if (geldi && t - sonLog > 10f) { sonLog = t; Durum("time " + (t - bas).ToString("0")); Resim(on + "t" + (t - bas).ToString("000")); }
 
-                // Herkes A'ya art arda basar: konusmalar ilerler.
+                // Everyone keeps pressing A to advance conversations.
                 tik++;
                 for (int id = 0; id < Kac; id++) { if (tik % 2 == 0) Eller[id].Basili.Add(InputControlType.Action1); else Eller[id].Basili.Remove(InputControlType.Action1); }
                 if (!geldi) { yield return 0.1f; continue; }
-                if (!konustu && GameObject.Find("TextBox(Clone)")) { konustu = true; Resim(on + "konusma"); }
+                if (!konustu && GameObject.Find("TextBox(Clone)")) { konustu = true; Resim(on + "dialogue"); }
 
                 if (GameManager.PVP_ENABLED && !duello)
                 {
@@ -327,25 +327,25 @@ namespace DortluYerel
                     if (!bossVar || !gorulen.Contains(b.name))
                     {
                         bossVar = true; gorulen.Add(b.name); bossBas = t;
-                        Bilgi("boss " + b.name + " can " + b.GetMaxHealth());
-                        Durum("boss basladi"); Resim(on + "boss");
-                        // Herkes gercekten yurusun ve ates etsin.
+                        Bilgi("boss " + b.name + " health " + b.GetMaxHealth());
+                        Durum("boss started"); Resim(on + "boss");
+                        // Everyone really walks and shoots.
                         yield return SerbestMi(on);
                         if (sahne == "fs_pilot")
                         {
                             Vector2 o = P(h).transform.position.XY();
                             for (int id = 0; id < Kac; id++) if (P(id)) P(id).WarpToPoint(o + new Vector2((id - (Kac - 1) / 2f) * 5f, 0f));
                             yield return 0.4f;
-                            Resim(on + "yanyana");
+                            Resim(on + "side-by-side");
                             yield return 0.2f;
-                            // Hasar parlamasi, sonraki yanip sonme ve bitince renk.
-                            for (int id = 0; id < Kac; id++) { P(id).healthHaver.IsVulnerable = true; P(id).healthHaver.ApplyDamage(0.5f, Vector2.zero, "sinama"); }
-                            Resim(on + "parlama");
+                            // Damage flash, the blinking after it, and the colour once it ends.
+                            for (int id = 0; id < Kac; id++) { P(id).healthHaver.IsVulnerable = true; P(id).healthHaver.ApplyDamage(0.5f, Vector2.zero, "self-test"); }
+                            Resim(on + "flash");
                             yield return 0.15f;
-                            Resim(on + "parlama2");
+                            Resim(on + "flash2");
                             yield return 2f;
                             foreach (PlayerController p in gm.AllPlayers) p.healthHaver.IsVulnerable = false;
-                            Resim(on + "parlama-sonrasi");
+                            Resim(on + "after-flash");
                             yield return 0.2f;
                         }
                         if (ol.Length > 0) { yield return Oldurme(on, ol); ol = ""; }
@@ -353,8 +353,8 @@ namespace DortluYerel
                     if (t - sonVurus > 0.6f && b)
                     {
                         sonVurus = t;
-                        b.ApplyDamage(b.OnlyAllowSpecialBossDamage ? 1f : b.GetMaxHealth() * 0.2f, Vector2.up, "sinama", b.OnlyAllowSpecialBossDamage ? CoreDamageTypes.SpecialBossDamage : CoreDamageTypes.None, DamageCategory.Unstoppable, true);
-                        if (!b || b.IsDead) { bossOldu = true; Bilgi("boss oldu"); if (sahne == "fs_pilot") { yield return 1.2f; Durum("boss olunce"); Resim(on + "boss-sonrasi"); } }
+                        b.ApplyDamage(b.OnlyAllowSpecialBossDamage ? 1f : b.GetMaxHealth() * 0.2f, Vector2.up, "self-test", b.OnlyAllowSpecialBossDamage ? CoreDamageTypes.SpecialBossDamage : CoreDamageTypes.None, DamageCategory.Unstoppable, true);
+                        if (!b || b.IsDead) { bossOldu = true; Bilgi("boss died"); if (sahne == "fs_pilot") { yield return 1.2f; Durum("after the boss died"); Resim(on + "after-boss"); } }
                     }
                 }
                 else if (t - sonIs > 1.5f)
@@ -370,13 +370,13 @@ namespace DortluYerel
                 yield return 0.09f;
             }
             Birak();
-            Yaz("oyun sonu ekranina varma " + sahne, h, SonSayfa(), (Time.realtimeSinceStartup - bas).ToString("0") + " sn" + (geldi ? "" : ", gecmise gidilmedi") + (bossOldu ? ", boss oldu" : ""));
+            Yaz("reaching the ending screen " + sahne, h, SonSayfa(), (Time.realtimeSinceStartup - bas).ToString("0") + " s" + (geldi ? "" : ", never went to the past") + (bossOldu ? ", boss died" : ""));
             yield return 2.5f;
-            Durum("son");
-            Resim(on + "son-ekran");
-            Bilgi("gecmisi bitti isareti:" + Isaretler() + " | vurulan P" + (h + 1) + " " + (P(h) ? P(h).characterIdentity.ToString() : "yok"));
-            if (!SonSayfa()) { Yaz("TAKILDI", h, false, sahne); yield return AnaMenuyeZorla(); yield break; }
-            if (Array.IndexOf(par, "yeniden") >= 0)
+            Durum("endings");
+            Resim(on + "final-screen");
+            Bilgi("past finished flag:" + Isaretler() + " | shot P" + (h + 1) + " " + (P(h) ? P(h).characterIdentity.ToString() : "none"));
+            if (!SonSayfa()) { Yaz("STUCK", h, false, sahne); yield return AnaMenuyeZorla(); yield break; }
+            if (Array.IndexOf(par, "restart") >= 0)
             {
                 foreach (AmmonomiconDeathPageController s in UnityEngine.Object.FindObjectsOfType<AmmonomiconDeathPageController>())
                     if (!s.isRightPage) { AccessTools.Method(typeof(AmmonomiconDeathPageController), "DoQuickRestart").Invoke(s, new object[] { null, null }); break; }
@@ -384,23 +384,23 @@ namespace DortluYerel
                 yield return 4f;
                 yield return Bekle(() => !GameManager.Instance.IsLoadingLevel && GameManager.Instance.AllPlayers.Length >= Kac && !SonSayfa(), 40f);
                 yield return 5f;
-                Durum("Quick Restart sonrasi");
-                Resim(on + "yeniden");
+                Durum("after Quick Restart");
+                Resim(on + "restart");
                 yield return AnaMenuyeZorla();
                 yield break;
             }
             foreach (AmmonomiconDeathPageController s in UnityEngine.Object.FindObjectsOfType<AmmonomiconDeathPageController>())
                 if (!s.isRightPage) { AccessTools.Method(typeof(AmmonomiconDeathPageController), "DoMainMenu").Invoke(s, new object[] { null, null }); break; }
             _hiz = 1f;
-            // Dugme "Return to Breach": oyun ana menuye degil karakter secimine doner.
+            // The button is "Return to Breach": the game goes to character selection, not the main menu.
             yield return 1f;
             yield return Bekle(() => GameManager.Instance.IsFoyer && Foyer.Instance != null && !GameManager.Instance.IsLoadingLevel, 40f);
             yield return 2.5f;
-            Yaz("Breach'e donus", 0, GameManager.Instance.IsFoyer && Foyer.Instance != null && !GameManager.Instance.IsLoadingLevel, "kahraman sifirlandi " + (OyunSonu.Kahraman == 0) + ", IsFoyer " + GameManager.Instance.IsFoyer + ", Foyer " + (Foyer.Instance != null) + ", yukleniyor " + GameManager.Instance.IsLoadingLevel + ", karakter secimi " + GameManager.Instance.IsSelectingCharacter + ", kat " + GameManager.Instance.CurrentLevelOverrideState);
-            Resim(on + "ana-menu");
+            Yaz("return to the Breach", 0, GameManager.Instance.IsFoyer && Foyer.Instance != null && !GameManager.Instance.IsLoadingLevel, "hero reset " + (OyunSonu.Kahraman == 0) + ", IsFoyer " + GameManager.Instance.IsFoyer + ", Foyer " + (Foyer.Instance != null) + ", loading " + GameManager.Instance.IsLoadingLevel + ", character selection " + GameManager.Instance.IsSelectingCharacter + ", floor " + GameManager.Instance.CurrentLevelOverrideState);
+            Resim(on + "main-menu");
         }
 
-        /// <summary>Gecmiste senaryoyu yuruten kisi: kahraman kimse o.</summary>
+        /// <summary>The player who drives the scenario in a past: whoever the hero is.</summary>
         private static PlayerController Kahraman_(int h) { return GameManager.Instance.PrimaryPlayer; }
 
         private static IEnumerator SerbestMi(string on)
@@ -415,27 +415,27 @@ namespace DortluYerel
                 yield return 0.3f;
                 for (int id = 0; id < Kac; id++) if (P(id)) yol[id] = Mathf.Max(yol[id], Vector2.Distance(once[id], P(id).CenterPosition));
             }
-            Resim(on + "savas");
+            Resim(on + "combat");
             Birak();
-            for (int id = 0; id < Kac; id++) Yaz("boss savasinda hareket", id, yol[id] > 0.4f, yol[id].ToString("0.0"));
+            for (int id = 0; id < Kac; id++) Yaz("moving in the boss fight", id, yol[id] > 0.4f, yol[id].ToString("0.0"));
         }
 
         private static IEnumerator Oldurme(string on, string ol)
         {
             for (int id = 0; id < Kac; id++)
             {
-                if (ol != "hepsi" && ol.IndexOf((char)('0' + id)) < 0) continue;
+                if (ol != "all" && ol.IndexOf((char)('0' + id)) < 0) continue;
                 PlayerController p = P(id);
                 if (!p) continue;
                 p.healthHaver.IsVulnerable = true;
                 p.healthHaver.Armor = 0f;
-                p.healthHaver.ApplyDamage(1000f, Vector2.zero, "sinama", CoreDamageTypes.None, DamageCategory.Unstoppable, true);
-                Bilgi("olduruldu P" + (id + 1));
+                p.healthHaver.ApplyDamage(1000f, Vector2.zero, "self-test", CoreDamageTypes.None, DamageCategory.Unstoppable, true);
+                Bilgi("killed P" + (id + 1));
                 yield return 0.4f;
             }
             yield return 3f;
-            Durum("olumden sonra");
-            Resim(on + "olum");
+            Durum("after a death");
+            Resim(on + "death");
         }
 
         private static void Convict(PlayerController k, bool bossOldu, ref int arabada)
@@ -443,11 +443,11 @@ namespace DortluYerel
             var c = UnityEngine.Object.FindObjectOfType<ConvictPastController>();
             if (!c || !Serbest(k)) return;
             if (!bossOldu) { Tasi(c.BaldoBossTalkDoer.specRigidbody.UnitBottomCenter + new Vector2(0f, -8f)); return; }
-            if (arabada++ == 0) Durum("arabaya");
-            // Once yalniz kahraman biner; 6 denemede kalkmazsa ikinci oyuncu da arabaya tam biner.
+            if (arabada++ == 0) Durum("to the car");
+            // Only the hero gets in first; if the car hasn't left after 6 tries, the second player gets in too.
             if (arabada == 7)
             {
-                Bilgi("araba kalkmadi, ikinci oyuncu da biniyor");
+                Bilgi("the car did not leave, the second player gets in too");
                 PlayerController i2 = GameManager.Instance.SecondaryPlayer;
                 if (i2) i2.WarpToPoint(c.Car.Sprite.WorldCenter - (i2.CenterPosition - i2.transform.position.XY()));
                 return;
@@ -490,17 +490,17 @@ namespace DortluYerel
             {
                 if (k.CurrentGun == null && odalar[0].OldBulletTalkTrigger)
                 {
-                    // Tetikleyiciye yuruyerek girilir; hangi yandan acik oldugu bilinmedigi icin dort yandan denenir.
+                    // The trigger is entered on foot; which side is open is unknown, so all four are tried.
                     Vector2 yon = new[] { Vector2.up, Vector2.left, Vector2.down, Vector2.right }[_yon++ % 4];
                     SpeculativeRigidbody t = odalar[0].OldBulletTalkTrigger;
-                    Bilgi("tetikleyici " + t.UnitBottomLeft + "-" + t.UnitTopRight + ", yuruyus " + yon);
-                    // Dordu birlikte yurur.
+                    Bilgi("trigger " + t.UnitBottomLeft + "-" + t.UnitTopRight + ", walk " + yon);
+                    // All four walk together.
                     Tasi(t.UnitCenter - yon * 3f);
                     for (int id = 0; id < Kac; id++) Eller[id].Sol = yon;
                     return;
                 }
                 for (int id = 0; id < Kac; id++) Eller[id].Sol = Vector2.zero;
-                Durum("silah alindi"); asama = 1; return;
+                Durum("gun taken"); asama = 1; return;
             }
             if (asama == 1)
             {
@@ -514,10 +514,10 @@ namespace DortluYerel
                 List<AIActor> d = o.GetActiveEnemies(RoomHandler.ActiveEnemyType.All);
                 if (d != null && d.Count > 0)
                 {
-                    foreach (AIActor e in d.ToArray()) if (e && e.healthHaver.IsAlive) e.healthHaver.ApplyDamage(9999f, Vector2.up, "sinama", CoreDamageTypes.None, DamageCategory.Unstoppable, true);
+                    foreach (AIActor e in d.ToArray()) if (e && e.healthHaver.IsAlive) e.healthHaver.ApplyDamage(9999f, Vector2.up, "self-test", CoreDamageTypes.None, DamageCategory.Unstoppable, true);
                     return;
                 }
-                Durum("ikinci oda bitti"); asama = 3; return;
+                Durum("second room finished"); asama = 3; return;
             }
             if (asama == 3)
             {
@@ -527,31 +527,31 @@ namespace DortluYerel
             }
             if (asama == 4)
             {
-                // Agunim olunce taban coker; cukurdan dusulur.
+                // The floor collapses when Agunim dies; fall through the pit.
                 IntVector2 h = (IntVector2)AccessTools.Field(typeof(BulletPastRoomController), "m_agunimFloorBasePosition").GetValue(odalar[2]) + new IntVector2(2, 1);
                 if (o == odalar[2].transform.position.GetAbsoluteRoom() && !GameManager.Instance.Dungeon.data[h].fallingPrevented)
-                { Durum("taban coktu"); asama = 5; Resim("cukur"); k.WarpToPoint(h.ToVector2()); }
+                { Durum("the floor collapsed"); asama = 5; Resim("pit"); k.WarpToPoint(h.ToVector2()); }
             }
         }
 
-        // ---------- Duello ----------
+        // ---------- Duel ----------
 
         private static float Can(PlayerController p) { return p.healthHaver.GetCurrentHealth() * 2f + p.healthHaver.Armor; }
 
         private static IEnumerator Duello(string on, string[] par)
         {
             GameManager gm = GameManager.Instance;
-            Durum("duello basladi");
-            Resim(on + "duello");
+            Durum("duel started");
+            Resim(on + "duel");
             int kazanan = int.Parse(Oku(par, "k", "0"));
-            // Konusma bitince herkes yurur (oyun suresi 1. oyuncunun ilk hareketinde baslar).
+            // Everyone walks once the conversation ends (play time starts with player 1's first move).
             var ilk = new Vector2[Kac];
             for (int id = 0; id < Kac; id++) { ilk[id] = P(id).CenterPosition; P(id).healthHaver.IsVulnerable = false; Eller[id].Sol = ilk[id].x < 38f ? Vector2.right : Vector2.left; }
             yield return 0.5f;
             Birak();
-            for (int id = 0; id < Kac; id++) Yaz("duelloda hareket", id, Vector2.Distance(ilk[id], P(id).CenterPosition) > 0.5f, "");
+            for (int id = 0; id < Kac; id++) Yaz("moving in the duel", id, Vector2.Distance(ilk[id], P(id).CenterPosition) > 0.5f, "");
             foreach (PlayerController p in gm.AllPlayers) p.healthHaver.IsVulnerable = true;
-            if (Array.IndexOf(par, "matris") >= 0)
+            if (Array.IndexOf(par, "matrix") >= 0)
             {
                 Vector2 orta = Vector2.zero;
                 for (int id = 0; id < Kac; id++) orta += P(id).CenterPosition / Kac;
@@ -575,65 +575,65 @@ namespace DortluYerel
                             yield return 0.08f;
                         }
                         Birak();
-                        Yaz("P" + (i + 1) + " -> P" + (j + 1) + " mermi hasari", i, Can(P(j)) < once, once + " -> " + Can(P(j)) + ", silah " + (P(i).CurrentGun ? P(i).CurrentGun.name : "-"));
+                        Yaz("P" + (i + 1) + " -> P" + (j + 1) + " bullet damage", i, Can(P(j)) < once, once + " -> " + Can(P(j)) + ", gun " + (P(i).CurrentGun ? P(i).CurrentGun.name : "-"));
                         P(j).healthHaver.IsVulnerable = false;
                         P(j).healthHaver.FullHeal();
-                        if (!GameManager.PVP_ENABLED) { Yaz("duello erken bitti", i, false, ""); yield break; }
+                        if (!GameManager.PVP_ENABLED) { Yaz("duel ended early", i, false, ""); yield break; }
                     }
-                Resim(on + "matris");
+                Resim(on + "matrix");
             }
             var olecek = new List<int>();
             for (int id = 0; id < Kac; id++) if (id != kazanan) olecek.Add(id);
-            bool birlikte = Array.IndexOf(par, "birlikte") >= 0;
+            bool birlikte = Array.IndexOf(par, "together") >= 0;
             for (int i = 0; i < olecek.Count; i++)
             {
                 PlayerController p = P(olecek[i]);
                 p.healthHaver.IsVulnerable = true;
                 p.healthHaver.Armor = 0f;
-                p.healthHaver.ApplyDamage(1000f, Vector2.zero, "sinama", CoreDamageTypes.None, DamageCategory.Unstoppable, true);
-                Bilgi("duelloda olduruldu P" + (olecek[i] + 1));
+                p.healthHaver.ApplyDamage(1000f, Vector2.zero, "self-test", CoreDamageTypes.None, DamageCategory.Unstoppable, true);
+                Bilgi("killed in the duel P" + (olecek[i] + 1));
                 if (birlikte && i == olecek.Count - 1)
                 {
                     PlayerController q = P(kazanan);
                     q.healthHaver.IsVulnerable = true;
                     q.healthHaver.Armor = 0f;
-                    q.healthHaver.ApplyDamage(1000f, Vector2.zero, "sinama", CoreDamageTypes.None, DamageCategory.Unstoppable, true);
-                    Bilgi("ayni karede olduruldu P" + (kazanan + 1));
+                    q.healthHaver.ApplyDamage(1000f, Vector2.zero, "self-test", CoreDamageTypes.None, DamageCategory.Unstoppable, true);
+                    Bilgi("killed on the same frame P" + (kazanan + 1));
                 }
                 yield return null;
                 yield return null;
                 bool sonuncu = i == olecek.Count - 1;
-                Yaz("P" + (olecek[i] + 1) + " olunce duello " + (sonuncu ? "biter" : "surer"), olecek[i], GameManager.PVP_ENABLED != sonuncu, "PVP " + GameManager.PVP_ENABLED);
+                Yaz("P" + (olecek[i] + 1) + " dies, the duel " + (sonuncu ? "ends" : "goes on"), olecek[i], GameManager.PVP_ENABLED != sonuncu, "PVP " + GameManager.PVP_ENABLED);
                 if (!sonuncu)
                 {
                     yield return 3f;
-                    Durum("olumden sonra");
-                    // Olen karisabiliyor mu: yuruyup bos mermi/ates dener.
+                    Durum("after a death");
+                    // Can the dead interfere: try walking, a blank and shooting.
                     Vector2 yer = p.CenterPosition;
                     Eller[olecek[i]].Sol = Vector2.right;
                     Eller[olecek[i]].Basili.Add(Ates(olecek[i]));
                     yield return 0.7f;
                     Birak();
-                    Yaz("olen karismaz", olecek[i], (!p.IsGhost || !p.IsVisible) && Vector2.Distance(yer, p.CenterPosition) < 0.2f, "yol " + Vector2.Distance(yer, p.CenterPosition).ToString("0.0") + ", hayalet " + p.IsGhost + ", gorunur " + p.IsVisible);
-                    Resim(on + "olen" + i);
+                    Yaz("the dead don't interfere", olecek[i], (!p.IsGhost || !p.IsVisible) && Vector2.Distance(yer, p.CenterPosition) < 0.2f, "distance " + Vector2.Distance(yer, p.CenterPosition).ToString("0.0") + ", ghost " + p.IsGhost + ", visible " + p.IsVisible);
+                    Resim(on + "dead" + i);
                     if (!GameManager.PVP_ENABLED) break;
                 }
             }
-            Durum("duello bitti, beklenen kazanan P" + (kazanan + 1));
+            Durum("duel finished, expected winner P" + (kazanan + 1));
         }
     }
 
-    /// <summary>Yalniz sinama: kayit kopyasinda ilk bitis pek cok sey acar; kartlar bitis sayfasini bekletmesin.</summary>
+    /// <summary>Self-test only: on a copied save the first ending unlocks a lot; don't let the cards hold up the ending page.</summary>
     [HarmonyPatch(typeof(GameManager), "GetQueuedTrackables")]
     internal static class SinamadaKartYok
     {
         private static void Postfix(List<EncounterDatabaseEntry> __result) { if (Sinama.Acik) __result.Clear(); }
     }
 
-    /// <summary>Yalniz sinama: ekrana gelen konusmalari kutuge yazar.</summary>
+    /// <summary>Self-test only: writes on-screen dialogue to the log.</summary>
     [HarmonyPatch(typeof(TextBoxManager), "SetText")]
     internal static class SinamadaKonusma
     {
-        private static void Prefix(string text) { if (Sinama.Acik) Eklenti.Gunluk.LogInfo("KONUSMA: " + text.Replace("\n", " ")); }
+        private static void Prefix(string text) { if (Sinama.Acik) Eklenti.Gunluk.LogInfo("DIALOGUE: " + text.Replace("\n", " ")); }
     }
 }
