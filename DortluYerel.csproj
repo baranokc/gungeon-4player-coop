@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net35</TargetFramework>
+    <AssemblyName>DortluYerel</AssemblyName>
+    <RootNamespace>DortluYerel</RootNamespace>
+    <Version>0.5.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <DebugType>embedded</DebugType>
+    <OyunManaged>C:\Program Files (x86)\Steam\steamapps\common\Enter the Gungeon\EtG_Data\Managed</OyunManaged>
+    <BepCore>$(MSBuildThisFileDirectory)..\indirilen\bepinex\BepInEx\core</BepCore>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net35" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="$(BepCore)\BepInEx.dll" Private="false" />
+    <Reference Include="$(BepCore)\0Harmony.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\PlayMaker.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\UnityEngine.InputModule.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="$(OyunManaged)\UnityEngine.TextRenderingModule.dll" Private="false" />
+  </ItemGroup>
+</Project>
