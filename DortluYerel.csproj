@@ -3,12 +3,14 @@
     <TargetFramework>net35</TargetFramework>
     <AssemblyName>DortluYerel</AssemblyName>
     <RootNamespace>DortluYerel</RootNamespace>
-    <Version>0.5.1</Version>
+    <Version>0.5.2</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <DebugType>embedded</DebugType>
-    <OyunManaged>C:\Program Files (x86)\Steam\steamapps\common\Enter the Gungeon\EtG_Data\Managed</OyunManaged>
-    <BepCore>$(MSBuildThisFileDirectory)..\indirilen\bepinex\BepInEx\core</BepCore>
+    <DebugType>none</DebugType>
+    <!-- Oyun baska yerdeyse: dotnet build -c Release -p:GungeonDir="D:\Oyunlar\Enter the Gungeon" -->
+    <GungeonDir Condition="'$(GungeonDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Enter the Gungeon</GungeonDir>
+    <OyunManaged>$(GungeonDir)\EtG_Data\Managed</OyunManaged>
+    <BepCore>$(GungeonDir)\BepInEx\core</BepCore>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net35" Version="1.0.3" PrivateAssets="all" />

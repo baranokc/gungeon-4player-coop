@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace DortluYerel
 {
-    [BepInPlugin("yerel.gungeon.dortlu", "Dortlu Yerel Co-op", "0.5.1")]
+    [BepInPlugin("yerel.gungeon.dortlu", "Dortlu Yerel Co-op", "0.5.2")]
     public class Eklenti : BaseUnityPlugin
     {
         internal static ManualLogSource Gunluk;

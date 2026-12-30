@@ -1,0 +1,10 @@
+bin/
+obj/
+*.zip
+*.pid
+# Oyunun kendi dosyaları depoya girmez
+*.dll
+*.save
+decomp/
+lib/
+yedek/
