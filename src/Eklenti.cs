@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace DortluYerel
 {
-    [BepInPlugin("yerel.gungeon.dortlu", "Dortlu Yerel Co-op", "0.5.0")]
+    [BepInPlugin("yerel.gungeon.dortlu", "Dortlu Yerel Co-op", "0.5.1")]
     public class Eklenti : BaseUnityPlugin
     {
         internal static ManualLogSource Gunluk;
@@ -22,9 +22,10 @@ namespace DortluYerel
             Gunluk = Logger;
             try { Sinama.Hazirla(); }
             catch (Exception e) { Gunluk.LogError("Oz sinama kurulamadi, normal acilis: " + e); }
-            KlavyeOyuncusu = Config.Bind("Girdi", "KlavyeOyuncusu", 1,
-                new ConfigDescription("Klavye ve fareyi kullanan oyuncu (1 ya da 2). 0: kimse, herkes kontrolcu.",
-                    new AcceptableValueRange<int>(0, 2)));
+            KlavyeOyuncusu = Config.Bind("Girdi", "Klavye", -1,
+                new ConfigDescription("Klavye ve fareyi kullanan oyuncu. -1: otomatik, 1. oyuncu neyle basladiysa onunla oynar. "
+                    + "0: kimse, herkes kontrolcu. 1 ya da 2: hep o oyuncu.",
+                    new AcceptableValueRange<int>(-1, 2)));
             HudSilahBosluk = Config.Bind("Gorunum", "SilahKutusuBoslugu", 60,
                 "3. ve 4. oyuncunun silah kutusu, altindakinden kac piksel yukarida dursun.");
             PanelGoster = Config.Bind("Gorunum", "DurumPaneli", true, "Deneme modunda (F10) sol ortadaki oyuncu/kontrolcu listesi; F6 ayrinti ekler. Normal oyunda hic gorunmez.");
@@ -92,6 +93,7 @@ namespace DortluYerel
                 }
 
                 Oyuncular.Temizle();
+                Cihazlar.TekKisiIzle();
                 Sanal.Guncelle();
                 Hud.Guncelle();
                 Esit.GerideKalan();

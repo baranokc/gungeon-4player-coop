@@ -154,6 +154,7 @@ namespace DortluYerel
                 Eklenti.Gunluk.LogMessage("SINAMA BITTI");
                 yield break;
             }
+            if (_bolum.Contains("klavyesiz")) { yield return SinamaKol.Calis(Yaz, Bekle); Eklenti.Gunluk.LogMessage("SINAMA BITTI"); yield break; }
             PanelGizle = true;
             // Dogma ve secim: gercek yoldan, sanal kontrolculerin D-pad ve A tusuyla.
             Sanal.Ac();
